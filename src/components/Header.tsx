@@ -33,29 +33,23 @@ export function Header({
         <span>$5.99 standard shipping</span>
       </div>
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-5 sm:gap-8 sm:px-10">
-        {/* Zone 1: Brand wordmark */}
+        {/* Zone 1: Brand logo & wordmark */}
         <button
           type="button"
           onClick={() => onSelectTab('discover')}
-          className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap border border-[#4E3F2E] px-3.5 py-1.5 text-left transition-colors hover:border-[#C9AB7A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+          className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap border border-[#4E3F2E] px-3 py-1.5 text-left transition-colors hover:border-[#C9AB7A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
           aria-label="Scent Vault home"
         >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden">
+            <img
+              src="/logo.png"
+              alt="Scent Vault logo"
+              className="h-full w-full scale-[1.85] object-contain mix-blend-lighten"
+            />
+          </span>
           <span className="font-serif text-lg font-medium tracking-[0.14em] text-[#F5EFE6] sm:text-xl">
             SCENT VAULT
           </span>
-          <svg
-            viewBox="0 0 20 20"
-            className="h-4 w-4 text-[#C9AB7A]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.2"
-            aria-hidden="true"
-          >
-            <line x1="10" y1="2" x2="10" y2="18" />
-            <line x1="2" y1="10" x2="18" y2="10" />
-            <line x1="4.4" y1="4.4" x2="15.6" y2="15.6" />
-            <line x1="15.6" y1="4.4" x2="4.4" y2="15.6" />
-          </svg>
         </button>
 
         {/* Zone 2: Clean typography navigation */}
