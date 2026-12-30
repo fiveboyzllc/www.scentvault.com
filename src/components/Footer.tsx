@@ -1,0 +1,76 @@
+import type { NavTab } from '../types';
+
+interface FooterProps {
+  onSelectTab: (tab: NavTab) => void;
+  onOpenCheckout: () => void;
+}
+
+export function Footer({ onSelectTab, onOpenCheckout }: FooterProps) {
+  return (
+    <footer className="border-t border-[#2A221B] bg-[#13100D]">
+      <div className="mx-auto max-w-[1440px] px-5 py-14 sm:px-10">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
+          <div>
+            <p className="font-serif text-xl tracking-[0.14em] text-[#F5EFE6]">
+              SCENT VAULT
+            </p>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#A69A8C]">
+              Authentic men’s and women’s fragrances priced fairly — $5.99 shipping (rounded to $6 at total), free on orders $100+.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2.5 text-sm text-[#B8AC9E]">
+            <p className="mb-1 text-xs font-medium tracking-[0.14em] text-[#C9AB7A] uppercase">
+              Browse
+            </p>
+            <button
+              type="button"
+              onClick={() => onSelectTab('discover')}
+              className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
+            >
+              Discover all fragrances
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectTab('men')}
+              className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
+            >
+              Men’s vault
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectTab('women')}
+              className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
+            >
+              Women’s vault
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2.5 text-sm text-[#B8AC9E]">
+            <p className="mb-1 text-xs font-medium tracking-[0.14em] text-[#C9AB7A] uppercase">
+              Checkout
+            </p>
+            <p className="text-[#A69A8C]">
+              Email or phone verification protects every order.
+            </p>
+            <p className="text-[#A69A8C]">
+              Accepted: Card · PayPal · Venmo · Apple Cash
+            </p>
+            <button
+              type="button"
+              onClick={onOpenCheckout}
+              className="mt-1 w-fit border-b border-[#C9AB7A] pb-0.5 text-left text-xs font-medium text-[#F5EFE6] transition-opacity hover:opacity-75"
+            >
+              Open bag & checkout
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-12 flex flex-col justify-between gap-2 border-t border-[#241D17] pt-6 text-xs text-[#807468] sm:flex-row">
+          <span>© 2026 Scent Vault. All rights reserved.</span>
+          <span>Fair pricing · Verified orders · Packaged with care</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

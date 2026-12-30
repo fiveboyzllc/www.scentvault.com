@@ -1,0 +1,6 @@
+{
+  "name": "Scent Vault",
+  "description": "Curated men's colognes with real bottle photography, note pyramids, fair everyday pricing, and verified checkout via Card, PayPal, Venmo, or Apple Cash.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

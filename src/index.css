@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-vault-bg: #0e0c0a;
+  --color-vault-surface: #15120f;
+  --color-vault-elevated: #1c1713;
+  --color-vault-border: #2c241d;
+  --color-vault-ivory: #f5efe6;
+  --color-vault-muted: #a69a8c;
+  --color-vault-gold: #c9ab7a;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-vault-bg);
+    color: var(--color-vault-ivory);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-vault-bg);
+    color: var(--color-vault-ivory);
+  }
+}
+
+@keyframes heroDrift {
+  0% {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.09) translate3d(-1.4%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ingredientFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(10px, -18px, 0) rotate(8deg);
+    opacity: 0.72;
+  }
+}
+
+@keyframes ingredientFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translate3d(-12px, -14px, 0) rotate(-6deg);
+    opacity: 0.58;
+  }
+}
+
+@keyframes scentAura {
+  0%, 100% {
+    transform: scale(1) translate3d(0, 0, 0);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.12) translate3d(0, -10px, 0);
+    opacity: 0.42;
+  }
+}
+
+.hero-drift {
+  animation: heroDrift 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ingredient-float-a {
+  animation: ingredientFloatA 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ingredient-float-b {
+  animation: ingredientFloatB 11.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.scent-aura {
+  animation: scentAura 13s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-drift,
+  .ingredient-float-a,
+  .ingredient-float-b,
+  .scent-aura {
+    animation: none !important;
+  }
+}
