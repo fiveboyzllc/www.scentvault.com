@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronDown, Plus, Search, X } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Lock, Minus, Plus, Search, X } from 'lucide-react';
 import {
   LOW_STOCK_THRESHOLD,
   SCENT_FAMILIES,
@@ -23,6 +23,11 @@ interface CatalogSectionProps {
   onQuickAdd: (item: FragranceItem) => void;
   onExplore: (item: FragranceItem) => void;
   onBuyNow: (item: FragranceItem) => void;
+  ownerMode?: boolean;
+  totalCatalogUnits?: number;
+  updatingStockId?: string | null;
+  onAdjustStock?: (item: FragranceItem, delta: number) => void;
+  onLockOwner?: () => void;
 }
 
 export function CatalogSection({
@@ -40,6 +45,11 @@ export function CatalogSection({
   onQuickAdd,
   onExplore,
   onBuyNow,
+  ownerMode = false,
+  totalCatalogUnits = 0,
+  updatingStockId = null,
+  onAdjustStock,
+  onLockOwner,
 }: CatalogSectionProps) {
   const sectionHeading =
     activeTab === 'men'
@@ -60,6 +70,31 @@ export function CatalogSection({
       id="catalog"
       className="mx-auto max-w-[1360px] px-5 pt-10 pb-20 sm:px-8 sm:pt-12"
     >
+      {/* Slim owner-only toolbar — rendered strictly when unlocked via /owner */}
+      {ownerMode && (
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-3 border border-[#6E563B] bg-[#181410] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium tracking-[0.08em] text-[#C9AB7A] uppercase">
+              <Lock className="h-3.5 w-3.5" strokeWidth={1.7} />
+              Owner Stock Mode
+            </span>
+            <span className="text-[#8E8275]">·</span>
+            <span className="tabular-nums text-[#E7DDD0]">
+              {totalCatalogUnits} total {totalCatalogUnits === 1 ? 'bottle' : 'bottles'} in stock
+            </span>
+          </div>
+          {onLockOwner && (
+            <button
+              type="button"
+              onClick={onLockOwner}
+              className="shrink-0 border border-[#5A4733] bg-[#0E0C0A] px-3.5 py-1.5 text-[11px] font-medium tracking-[0.08em] text-[#F5EFE6] uppercase transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A]"
+            >
+              Done &amp; Lock
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Inline search panel when opened from header */}
       {searchOpen && (
         <div className="mb-8 border-b border-[#4A3D2E] pb-4">
@@ -266,7 +301,51 @@ export function CatalogSection({
                     <p className="mt-1.5 text-[11px] font-semibold text-[#FF6B6B]">
                       Low stock — buy soon! ({item.stock} left)
                     </p>
+                  ) : ownerMode ? (
+                    <p className="mt-1.5 text-[11px] font-medium text-[#C9AB7A]">
+                      In stock: {item.stock}
+                    </p>
                   ) : null}
+
+                  {/* Owner-only inline stock controls (never rendered for shoppers) */}
+                  {ownerMode && onAdjustStock && (
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5 border border-[#4E3E2E] bg-[#16120E] px-2 py-1.5">
+                      <button
+                        type="button"
+                        disabled={updatingStockId === item.id || item.stock <= 0}
+                        onClick={() => onAdjustStock(item, -1)}
+                        aria-label={`Remove 1 ${item.name} from stock`}
+                        className="flex h-6 w-6 items-center justify-center border border-[#3E3226] bg-[#0E0C0A] text-[#F5EFE6] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A] disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <Minus className="h-3 w-3" strokeWidth={1.8} />
+                      </button>
+
+                      <span className="min-w-[2.2rem] text-center text-[11.5px] font-semibold tabular-nums text-[#F5EFE6]">
+                        {item.stock}
+                      </span>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={updatingStockId === item.id}
+                          onClick={() => onAdjustStock(item, 1)}
+                          aria-label={`Add 1 ${item.name} to stock`}
+                          className="flex h-6 w-6 items-center justify-center border border-[#3E3226] bg-[#0E0C0A] text-[#F5EFE6] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A] disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Plus className="h-3 w-3" strokeWidth={1.8} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={updatingStockId === item.id}
+                          onClick={() => onAdjustStock(item, 5)}
+                          aria-label={`Add 5 ${item.name} to stock`}
+                          className="flex h-6 items-center justify-center border border-[#5A4733] bg-[#211B15] px-1.5 text-[10px] font-semibold text-[#C9AB7A] transition-colors hover:border-[#C9AB7A] hover:bg-[#2B231B] disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          +5
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Bottom actions aligned evenly across columns */}
                   <div className="mt-auto pt-2.5">

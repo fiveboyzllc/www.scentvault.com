@@ -22,6 +22,16 @@ const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const RESEND_COOLDOWN_MS = 15 * 1000; // 15 seconds
 const MAX_VERIFY_ATTEMPTS = 5;
 const TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const OWNER_TOKEN_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
+const OWNER_LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const OWNER_MAX_LOGIN_ATTEMPTS = 8;
+const MAX_STOCK_QTY = 999;
+
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const STOCK_FILE_PATH = path.resolve(DATA_DIR, 'stock.json');
+const OWNER_AUTH_FILE_PATH = path.resolve(DATA_DIR, 'owner-auth.json');
+
+const VALID_PRODUCT_IDS = new Set(FRAGRANCES.map((item) => item.id));
 
 interface StoredChallenge {
   codeHash: string;
@@ -60,18 +70,174 @@ interface OrderRecord {
 
 const challenges = new Map<string, StoredChallenge>();
 const orders = new Map<string, OrderRecord>();
+const ownerLoginAttempts = new Map<string, { count: number; resetAt: number }>();
 
-// Live per-fragrance stock counts (initialized from catalog seed in src/data/catalog.ts)
-const stockMap = new Map<string, number>(
-  FRAGRANCES.map((item) => [item.id, item.stock]),
-);
+function assertInDataDir(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  if (!resolved.startsWith(DATA_DIR + path.sep)) {
+    throw new Error('Invalid storage path.');
+  }
+  return resolved;
+}
 
-// Periodic cleanup of expired verification codes so memory stays bounded
+function writeJsonAtomic(filePath: string, data: unknown): void {
+  const safePath = assertInDataDir(filePath);
+  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  const tempPath = assertInDataDir(`${safePath}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 });
+  fs.renameSync(tempPath, safePath);
+}
+
+function loadPersistedStock(): Map<string, number> {
+  const map = new Map<string, number>(FRAGRANCES.map((item) => [item.id, item.stock]));
+  try {
+    const safePath = assertInDataDir(STOCK_FILE_PATH);
+    if (!fs.existsSync(safePath)) return map;
+    const raw = JSON.parse(fs.readFileSync(safePath, 'utf8')) as Record<string, unknown>;
+    if (!raw || typeof raw !== 'object') return map;
+    for (const [id, value] of Object.entries(raw)) {
+      if (VALID_PRODUCT_IDS.has(id) && typeof value === 'number' && Number.isInteger(value)) {
+        map.set(id, Math.max(0, Math.min(MAX_STOCK_QTY, value)));
+      }
+    }
+  } catch {
+    // Fallback to catalog seed if stock file is unreadable
+  }
+  return map;
+}
+
+function persistStockMap(map: Map<string, number>): void {
+  const snapshot: Record<string, number> = {};
+  for (const item of FRAGRANCES) {
+    snapshot[item.id] = map.get(item.id) ?? item.stock;
+  }
+  writeJsonAtomic(STOCK_FILE_PATH, snapshot);
+}
+
+function getEnvAdminPasscode(): string {
+  const raw = process.env.ADMIN_PASSCODE;
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : '';
+}
+
+interface StoredOwnerAuth {
+  salt: string;
+  hash: string;
+  claimedAt: string;
+}
+
+function loadClaimedOwnerAuth(): StoredOwnerAuth | null {
+  try {
+    const safePath = assertInDataDir(OWNER_AUTH_FILE_PATH);
+    if (!fs.existsSync(safePath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(safePath, 'utf8')) as Partial<StoredOwnerAuth>;
+    if (
+      typeof parsed?.salt === 'string' &&
+      parsed.salt.length >= 16 &&
+      typeof parsed?.hash === 'string' &&
+      parsed.hash.length >= 64
+    ) {
+      return {
+        salt: parsed.salt,
+        hash: parsed.hash,
+        claimedAt: typeof parsed.claimedAt === 'string' ? parsed.claimedAt : new Date().toISOString(),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function hashOwnerPassword(password: string, saltHex = crypto.randomBytes(16).toString('hex')): {
+  salt: string;
+  hash: string;
+} {
+  const derived = crypto.scryptSync(password, saltHex, 64).toString('hex');
+  return { salt: saltHex, hash: derived };
+}
+
+function verifyOwnerPassword(password: string): boolean {
+  const envPasscode = getEnvAdminPasscode();
+  if (envPasscode) {
+    const providedDigest = crypto.createHash('sha256').update(password, 'utf8').digest('hex');
+    const expectedDigest = crypto.createHash('sha256').update(envPasscode, 'utf8').digest('hex');
+    return safeEqualHex(providedDigest, expectedDigest);
+  }
+  const claimed = loadClaimedOwnerAuth();
+  if (!claimed) return false;
+  const candidate = hashOwnerPassword(password, claimed.salt);
+  return safeEqualHex(candidate.hash, claimed.hash);
+}
+
+function createOwnerToken(): string {
+  const exp = Date.now() + OWNER_TOKEN_TTL_MS;
+  const body = Buffer.from(JSON.stringify({ role: 'owner', exp }), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', VERIFICATION_SECRET).update(`owner:${body}`).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyOwnerToken(token: string | undefined): boolean {
+  if (typeof token !== 'string' || !token.includes('.')) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [body, sig] = parts;
+  const expected = crypto.createHmac('sha256', VERIFICATION_SECRET).update(`owner:${body}`).digest('base64url');
+  if (sig.length !== expected.length) return false;
+  if (!crypto.timingSafeEqual(Buffer.from(sig, 'utf8'), Buffer.from(expected, 'utf8'))) return false;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as {
+      role?: string;
+      exp?: number;
+    };
+    return parsed.role === 'owner' && typeof parsed.exp === 'number' && parsed.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function extractBearerToken(authHeader: string | undefined): string | undefined {
+  if (typeof authHeader !== 'string') return undefined;
+  const match = /^Bearer\s+(\S+)$/i.exec(authHeader.trim());
+  return match ? match[1] : undefined;
+}
+
+function checkOwnerRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  const entry = ownerLoginAttempts.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    return { allowed: true };
+  }
+  if (entry.count >= OWNER_MAX_LOGIN_ATTEMPTS) {
+    return { allowed: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+  return { allowed: true };
+}
+
+function recordOwnerFailure(ip: string): void {
+  const now = Date.now();
+  const entry = ownerLoginAttempts.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    ownerLoginAttempts.set(ip, { count: 1, resetAt: now + OWNER_LOGIN_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+// Live per-fragrance stock counts (restored from data/stock.json when present)
+const stockMap = loadPersistedStock();
+
+// Periodic cleanup of expired verification codes and login attempt windows
 setInterval(() => {
   const now = Date.now();
   for (const [key, value] of challenges.entries()) {
     if (value.expiresAt <= now) {
       challenges.delete(key);
+    }
+  }
+  for (const [ip, entry] of ownerLoginAttempts.entries()) {
+    if (entry.resetAt <= now) {
+      ownerLoginAttempts.delete(ip);
     }
   }
 }, 60 * 1000).unref();
@@ -250,6 +416,150 @@ async function startServer() {
         stock: stockMap.get(item.id) ?? item.stock,
       })),
     });
+  });
+
+  app.get('/api/owner/status', (req, res) => {
+    const token = extractBearerToken(req.headers.authorization);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      configured: getEnvAdminPasscode().length > 0,
+      claimed: loadClaimedOwnerAuth() !== null,
+      authenticated: verifyOwnerToken(token),
+    });
+  });
+
+  app.post('/api/owner/setup', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const clientIp = req.ip || 'unknown';
+    const rate = checkOwnerRateLimit(clientIp);
+    if (!rate.allowed) {
+      res.status(429).json({
+        error: `Too many attempts. Please wait ${rate.retryAfterSec}s before trying again.`,
+      });
+      return;
+    }
+
+    if (getEnvAdminPasscode().length > 0 || loadClaimedOwnerAuth() !== null) {
+      res.status(403).json({
+        error: 'An owner password is already set. Please sign in instead.',
+      });
+      return;
+    }
+
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (password.length < 8 || password.length > 128) {
+      res.status(400).json({ error: 'Choose a password between 8 and 128 characters.' });
+      return;
+    }
+
+    const hashed = hashOwnerPassword(password);
+    const payload: StoredOwnerAuth = {
+      salt: hashed.salt,
+      hash: hashed.hash,
+      claimedAt: new Date().toISOString(),
+    };
+
+    try {
+      const safePath = assertInDataDir(OWNER_AUTH_FILE_PATH);
+      fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+      // Exclusive create guarantees first-run claim succeeds only once
+      const fd = fs.openSync(safePath, 'wx', 0o600);
+      try {
+        fs.writeFileSync(fd, JSON.stringify(payload, null, 2), 'utf8');
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch {
+      res.status(403).json({
+        error: 'An owner password is already set. Please sign in instead.',
+      });
+      return;
+    }
+
+    ownerLoginAttempts.delete(clientIp);
+    const token = createOwnerToken();
+    res.status(201).json({ token, expiresInSeconds: Math.floor(OWNER_TOKEN_TTL_MS / 1000) });
+  });
+
+  app.post('/api/owner/login', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const clientIp = req.ip || 'unknown';
+    const rate = checkOwnerRateLimit(clientIp);
+    if (!rate.allowed) {
+      res.status(429).json({
+        error: `Too many failed attempts. Please wait ${rate.retryAfterSec}s before trying again.`,
+      });
+      return;
+    }
+
+    const hasConfiguredPassword = getEnvAdminPasscode().length > 0 || loadClaimedOwnerAuth() !== null;
+    if (!hasConfiguredPassword) {
+      res.status(400).json({ error: 'No owner password has been set yet.' });
+      return;
+    }
+
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!password || password.length > 128) {
+      recordOwnerFailure(clientIp);
+      res.status(401).json({ error: 'Incorrect owner password.' });
+      return;
+    }
+
+    if (!verifyOwnerPassword(password)) {
+      recordOwnerFailure(clientIp);
+      res.status(401).json({ error: 'Incorrect owner password.' });
+      return;
+    }
+
+    ownerLoginAttempts.delete(clientIp);
+    const token = createOwnerToken();
+    res.json({ token, expiresInSeconds: Math.floor(OWNER_TOKEN_TTL_MS / 1000) });
+  });
+
+  app.patch('/api/owner/stock', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractBearerToken(req.headers.authorization);
+    if (!verifyOwnerToken(token)) {
+      res.status(401).json({ error: 'Owner sign-in required to update stock.' });
+      return;
+    }
+
+    const id = typeof req.body?.id === 'string' ? req.body.id : '';
+    if (!VALID_PRODUCT_IDS.has(id)) {
+      res.status(400).json({ error: 'Fragrance not found.' });
+      return;
+    }
+
+    const current = stockMap.get(id) ?? 0;
+    let nextStock: number;
+
+    if (req.body?.stock !== undefined) {
+      const parsed = req.body.stock;
+      if (typeof parsed !== 'number' || !Number.isInteger(parsed) || parsed < 0 || parsed > MAX_STOCK_QTY) {
+        res.status(400).json({ error: `Stock must be a whole number between 0 and ${MAX_STOCK_QTY}.` });
+        return;
+      }
+      nextStock = parsed;
+    } else if (req.body?.delta !== undefined) {
+      const delta = req.body.delta;
+      if (typeof delta !== 'number' || !Number.isInteger(delta) || delta < -MAX_STOCK_QTY || delta > MAX_STOCK_QTY) {
+        res.status(400).json({ error: 'Stock adjustment must be a valid whole number.' });
+        return;
+      }
+      nextStock = Math.max(0, Math.min(MAX_STOCK_QTY, current + delta));
+    } else {
+      res.status(400).json({ error: 'Provide a stock count or adjustment.' });
+      return;
+    }
+
+    stockMap.set(id, nextStock);
+    try {
+      persistStockMap(stockMap);
+    } catch {
+      // Keep in-memory stock updated even if disk write fails
+    }
+
+    res.json({ id, stock: nextStock });
   });
 
   app.post('/api/verification/send', async (req, res) => {
@@ -563,6 +873,11 @@ async function startServer() {
       const updated = Math.max(0, current - needed);
       stockMap.set(productId, updated);
       stockUpdates[productId] = updated;
+    }
+    try {
+      persistStockMap(stockMap);
+    } catch {
+      // Keep in-memory stock updated even if disk write fails
     }
 
     orders.set(orderId, order);

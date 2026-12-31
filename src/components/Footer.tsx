@@ -1,11 +1,35 @@
+import { useRef } from 'react';
 import type { NavTab } from '../types';
 
 interface FooterProps {
   onSelectTab: (tab: NavTab) => void;
   onOpenCheckout: () => void;
+  onCopyrightTripleClick?: () => void;
 }
 
-export function Footer({ onSelectTab, onOpenCheckout }: FooterProps) {
+export function Footer({
+  onSelectTab,
+  onOpenCheckout,
+  onCopyrightTripleClick,
+}: FooterProps) {
+  const tapCountRef = useRef(0);
+  const tapResetRef = useRef<number | null>(null);
+
+  const handleCopyrightClick = () => {
+    if (!onCopyrightTripleClick) return;
+    tapCountRef.current += 1;
+    if (tapResetRef.current !== null) {
+      window.clearTimeout(tapResetRef.current);
+    }
+    if (tapCountRef.current >= 3) {
+      tapCountRef.current = 0;
+      onCopyrightTripleClick();
+      return;
+    }
+    tapResetRef.current = window.setTimeout(() => {
+      tapCountRef.current = 0;
+    }, 1200);
+  };
   return (
     <footer className="border-t border-[#2A221B] bg-[#13100D]">
       <div className="mx-auto max-w-[1440px] px-5 py-14 sm:px-10">
@@ -67,7 +91,9 @@ export function Footer({ onSelectTab, onOpenCheckout }: FooterProps) {
         </div>
 
         <div className="mt-12 flex flex-col justify-between gap-2 border-t border-[#241D17] pt-6 text-xs text-[#807468] sm:flex-row">
-          <span>© 2026 Scent Vault. All rights reserved.</span>
+          <span onClick={handleCopyrightClick} className="select-none">
+            © 2026 Scent Vault. All rights reserved.
+          </span>
           <span>Fair pricing · Verified orders · Packaged with care</span>
         </div>
       </div>

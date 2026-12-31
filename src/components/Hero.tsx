@@ -1,14 +1,29 @@
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { ArrowUpRight, Pause, Play } from 'lucide-react';
-import { HERO_IMAGE_URL } from '../data/catalog';
+import { HERO_SLIDES } from '../data/catalog';
 
 interface HeroProps {
   onDiscoverClick: () => void;
 }
 
+const SLIDE_INTERVAL_MS = 6500;
+
 export function Hero({ onDiscoverClick }: HeroProps) {
-  const [motionEnabled, setMotionEnabled] = useState(true);
+  const [motionEnabled, setMotionEnabled] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+  const [activeIndex, setActiveIndex] = useState(0);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!motionEnabled) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, SLIDE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [motionEnabled]);
 
   const handleMouseMove = (event: MouseEvent<HTMLElement>) => {
     if (!motionEnabled) return;
@@ -25,13 +40,15 @@ export function Hero({ onDiscoverClick }: HeroProps) {
     setParallax({ x: 0, y: 0 });
   };
 
+  const activeSlide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0];
+
   return (
     <section
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       className="relative isolate min-h-[540px] w-full overflow-hidden bg-[#1D130D] sm:min-h-[600px] lg:min-h-[650px]"
     >
-      {/* Background campaign image with optional ambient drift & pointer parallax */}
+      {/* Cross-fading dark campaign slides with optional ambient drift & pointer parallax */}
       <div
         className="absolute inset-0 -z-20 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
         style={{
@@ -40,53 +57,50 @@ export function Hero({ onDiscoverClick }: HeroProps) {
             : 'scale(1.0)',
         }}
       >
-        <img
-          src={HERO_IMAGE_URL}
-          alt="French Avenue Liquid Brun cologne bottle on dark stone beside sliced orange, twisted peel, vanilla orchid, vanilla pods, cinnamon sticks, and sculptural driftwood"
-          referrerPolicy="no-referrer"
-          className={`h-full w-full object-cover object-right ${motionEnabled ? 'hero-drift' : ''}`}
-        />
+        {HERO_SLIDES.map((slide, idx) => {
+          const isActive = idx === activeIndex;
+          return (
+            <div
+              key={slide.id}
+              aria-hidden={!isActive}
+              className={`absolute inset-0 transition-opacity duration-[1400ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isActive ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              {!failedSlides[slide.id] ? (
+                <img
+                  src={slide.imageUrl}
+                  alt={slide.alt}
+                  referrerPolicy="no-referrer"
+                  onError={() =>
+                    setFailedSlides((prev) => ({ ...prev, [slide.id]: true }))
+                  }
+                  className={`h-full w-full object-cover ${
+                    slide.objectPositionClass ?? 'object-right'
+                  } ${motionEnabled && isActive ? 'hero-drift' : ''}`}
+                />
+              ) : (
+                <div className="h-full w-full bg-gradient-to-br from-[#241810] via-[#19100A] to-[#0E0906]" />
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      {/* Measured contrast scrim so serif headline stays ultra-legible */}
+      {/* Measured contrast scrim so serif headline stays ultra-legible across all slides */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-[#160E09]/92 via-[#1A110B]/68 to-[#160E09]/15"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-[#140D08]/94 via-[#1A110B]/65 to-[#140D08]/12"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-t from-[#160E09]/65 via-transparent to-[#160E09]/25"
+        className="absolute inset-0 -z-10 bg-gradient-to-t from-[#140D08]/72 via-transparent to-[#140D08]/28"
       />
 
-      {/* Subtle atmospheric golden scent glow & drifting botanical motes */}
+      {/* Subtle atmospheric golden scent glow */}
       {motionEnabled && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-          <div className="scent-aura absolute right-[18%] bottom-[16%] h-72 w-72 rounded-full bg-[#D8AA68]/20 blur-3xl" />
-          <svg
-            viewBox="0 0 120 120"
-            className="ingredient-float-a absolute top-[22%] right-[11%] h-16 w-16 text-[#E4C796]/30"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="0.9"
-          >
-            <path d="M60 18 C72 42 74 78 60 102 C46 78 48 42 60 18 Z" />
-            <line x1="60" y1="22" x2="60" y2="98" />
-            <line x1="60" y1="45" x2="48" y2="36" />
-            <line x1="60" y1="58" x2="72" y2="48" />
-            <line x1="60" y1="72" x2="49" y2="62" />
-          </svg>
-          <div
-            className="ingredient-float-b absolute right-[30%] bottom-[28%] h-2 w-2 rounded-full bg-[#F0D4A2]/50"
-            style={{ animationDelay: '0.6s' }}
-          />
-          <div
-            className="ingredient-float-a absolute right-[24%] top-[34%] h-1.5 w-1.5 rounded-full bg-[#E6C38A]/45"
-            style={{ animationDelay: '1.8s' }}
-          />
-          <div
-            className="ingredient-float-b absolute right-[15%] bottom-[42%] h-2 w-2 rounded-full bg-[#F4D9AE]/35"
-            style={{ animationDelay: '3.1s' }}
-          />
+          <div className="scent-aura absolute right-[18%] bottom-[16%] h-72 w-72 rounded-full bg-[#D8AA68]/16 blur-3xl" />
         </div>
       )}
 
@@ -125,12 +139,34 @@ export function Hero({ onDiscoverClick }: HeroProps) {
           </div>
         </div>
 
-        {/* Bottom editorial strip + gentle motion toggle */}
+        {/* Bottom editorial strip + slide selectors + gentle motion toggle */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#FAF7F2]/15 pt-5 text-[11px] tracking-[0.18em] text-[#DFD3C1]/85 uppercase">
-          <span>A curated collection · Everyday luxury</span>
+          <div className="flex items-center gap-4">
+            <span>A curated collection · Everyday luxury</span>
+            <div className="flex items-center gap-1.5" role="tablist" aria-label="Featured hero scenes">
+              {HERO_SLIDES.map((slide, idx) => {
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Show scene ${idx + 1}: ${slide.notesLabel}`}
+                    onClick={() => setActiveIndex(idx)}
+                    className={`h-0.5 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8BC8E] ${
+                      isActive ? 'w-7 bg-[#D8BC8E]' : 'w-3.5 bg-[#FAF7F2]/30 hover:bg-[#FAF7F2]/60'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
 
           <div className="flex items-center gap-5">
-            <span className="hidden sm:inline">Blood orange · Vanilla · Cinnamon · Woods</span>
+            <span className="hidden transition-opacity duration-500 sm:inline">
+              {activeSlide.notesLabel}
+            </span>
             <button
               type="button"
               onClick={() => setMotionEnabled((prev) => !prev)}

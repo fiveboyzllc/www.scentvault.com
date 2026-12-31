@@ -10,6 +10,7 @@ import { CatalogSection } from './components/CatalogSection';
 import { ScentDetailDrawer } from './components/ScentDetailDrawer';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutModal } from './components/CheckoutModal';
+import { OwnerStockModal } from './components/OwnerStockModal';
 import { Footer } from './components/Footer';
 import type {
   CartItem,
@@ -55,6 +56,13 @@ export default function App() {
   const [activeScentId, setActiveScentId] = useState<string | null>(null);
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [ownerModalOpen, setOwnerModalOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.pathname === '/owner' || window.location.hash === '#owner';
+  });
+  // Held strictly in React memory so refreshing re-locks owner stock editing
+  const [ownerToken, setOwnerToken] = useState<string | null>(null);
+  const [updatingStockId, setUpdatingStockId] = useState<string | null>(null);
 
   const activeScent = useMemo(
     () => (activeScentId ? catalog.find((item) => item.id === activeScentId) ?? null : null),
@@ -93,6 +101,40 @@ export default function App() {
     const timer = window.setTimeout(() => setToastMessage(null), 2600);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
+
+  useEffect(() => {
+    const syncOwnerRoute = () => {
+      const wantsOwner =
+        window.location.pathname === '/owner' || window.location.hash === '#owner';
+      if (wantsOwner && !ownerToken) {
+        setOwnerModalOpen(true);
+      }
+    };
+    window.addEventListener('popstate', syncOwnerRoute);
+    window.addEventListener('hashchange', syncOwnerRoute);
+    return () => {
+      window.removeEventListener('popstate', syncOwnerRoute);
+      window.removeEventListener('hashchange', syncOwnerRoute);
+    };
+  }, [ownerToken]);
+
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        if (!ownerToken) {
+          setOwnerModalOpen(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [ownerToken]);
+
+  const totalCatalogUnits = useMemo(
+    () => catalog.reduce((sum, item) => sum + Math.max(0, item.stock), 0),
+    [catalog],
+  );
 
   const bagCount = useMemo(
     () => bag.reduce((sum, item) => sum + item.quantity, 0),
@@ -243,6 +285,70 @@ export default function App() {
     }
   };
 
+  const clearOwnerUrl = () => {
+    if (window.location.pathname === '/owner' || window.location.hash === '#owner') {
+      window.history.replaceState(null, '', '/');
+    }
+  };
+
+  const handleCloseOwnerModal = () => {
+    setOwnerModalOpen(false);
+    clearOwnerUrl();
+  };
+
+  const handleOwnerUnlocked = (token: string) => {
+    setOwnerToken(token);
+    setOwnerModalOpen(false);
+    clearOwnerUrl();
+    setToastMessage('Owner stock controls unlocked for this session.');
+    window.setTimeout(() => scrollToCatalog(), 80);
+  };
+
+  const handleLockOwner = () => {
+    setOwnerToken(null);
+    setToastMessage('Stock controls locked.');
+  };
+
+  const handleAdjustStock = async (item: FragranceItem, delta: number) => {
+    if (!ownerToken || updatingStockId === item.id) return;
+    setUpdatingStockId(item.id);
+    try {
+      const response = await fetch('/api/owner/stock', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${ownerToken}`,
+        },
+        body: JSON.stringify({ id: item.id, delta }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        id?: string;
+        stock?: number;
+        error?: string;
+      };
+      if (response.status === 401) {
+        setOwnerToken(null);
+        setOwnerModalOpen(true);
+        setToastMessage('Owner session expired. Please sign in again.');
+        return;
+      }
+      if (!response.ok || typeof data.stock !== 'number') {
+        setToastMessage(data.error || 'Could not update stock.');
+        return;
+      }
+      setCatalog((prev) =>
+        prev.map((entry) =>
+          entry.id === item.id ? { ...entry, stock: data.stock! } : entry,
+        ),
+      );
+      setToastMessage(`${item.name} stock updated to ${data.stock}`);
+    } catch {
+      setToastMessage('Network error while updating stock.');
+    } finally {
+      setUpdatingStockId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0E0C0A] text-[#F5EFE6]">
       <Header
@@ -275,12 +381,20 @@ export default function App() {
           onQuickAdd={(item) => addToBag(item, item.sizeMl)}
           onExplore={(item) => setActiveScentId(item.id)}
           onBuyNow={(item) => handleBuyNow(item, item.sizeMl)}
+          ownerMode={Boolean(ownerToken)}
+          totalCatalogUnits={totalCatalogUnits}
+          updatingStockId={updatingStockId}
+          onAdjustStock={handleAdjustStock}
+          onLockOwner={handleLockOwner}
         />
       </main>
 
       <Footer
         onSelectTab={handleSelectTab}
         onOpenCheckout={handleOpenBagCheckout}
+        onCopyrightTripleClick={() => {
+          if (!ownerToken) setOwnerModalOpen(true);
+        }}
       />
 
       <ScentDetailDrawer
@@ -308,6 +422,12 @@ export default function App() {
         target={checkoutTarget}
         onClose={() => setCheckoutTarget(null)}
         onOrderConfirmed={handleOrderConfirmed}
+      />
+
+      <OwnerStockModal
+        open={ownerModalOpen}
+        onClose={handleCloseOwnerModal}
+        onUnlocked={handleOwnerUnlocked}
       />
 
       {toastMessage && (
