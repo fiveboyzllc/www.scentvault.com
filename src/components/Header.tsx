@@ -1,8 +1,11 @@
 import { Search, ShoppingBag } from 'lucide-react';
 import type { NavTab } from '../types';
 
+export type AppSectionView = 'shop' | 'build' | 'layer' | 'climate';
+
 interface HeaderProps {
   activeTab: NavTab;
+  activeView: AppSectionView;
   onSelectTab: (tab: NavTab) => void;
   onBuildClick: () => void;
   onLayerClick: () => void;
@@ -15,6 +18,7 @@ interface HeaderProps {
 
 export function Header({
   activeTab,
+  activeView,
   onSelectTab,
   onBuildClick,
   onLayerClick,
@@ -65,7 +69,7 @@ export function Header({
           className="no-scrollbar flex min-w-0 items-center gap-4 overflow-x-auto sm:gap-8 md:gap-10"
         >
           {navItems.map((item) => {
-            const isActive = activeTab === item.id;
+            const isActive = activeView === 'shop' && activeTab === item.id;
             return (
               <button
                 key={item.id}
@@ -87,23 +91,44 @@ export function Header({
           <button
             type="button"
             onClick={onBuildClick}
-            className="relative shrink-0 whitespace-nowrap py-1 text-sm font-normal text-[#D8BC8E] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+            className={`relative shrink-0 whitespace-nowrap py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50 ${
+              activeView === 'build'
+                ? 'font-medium text-[#F5EFE6]'
+                : 'font-normal text-[#D8BC8E] hover:text-[#F5EFE6]'
+            }`}
           >
             Build
+            {activeView === 'build' && (
+              <span className="absolute right-0 -bottom-[2px] left-0 h-[1.5px] bg-[#C9AB7A]" />
+            )}
           </button>
           <button
             type="button"
             onClick={onLayerClick}
-            className="relative shrink-0 whitespace-nowrap py-1 text-sm font-normal text-[#D8BC8E] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+            className={`relative shrink-0 whitespace-nowrap py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50 ${
+              activeView === 'layer'
+                ? 'font-medium text-[#F5EFE6]'
+                : 'font-normal text-[#D8BC8E] hover:text-[#F5EFE6]'
+            }`}
           >
             Layer Lab
+            {activeView === 'layer' && (
+              <span className="absolute right-0 -bottom-[2px] left-0 h-[1.5px] bg-[#C9AB7A]" />
+            )}
           </button>
           <button
             type="button"
             onClick={onClimateClick}
-            className="relative shrink-0 whitespace-nowrap py-1 text-sm font-normal text-[#D8BC8E] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+            className={`relative shrink-0 whitespace-nowrap py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50 ${
+              activeView === 'climate'
+                ? 'font-medium text-[#F5EFE6]'
+                : 'font-normal text-[#D8BC8E] hover:text-[#F5EFE6]'
+            }`}
           >
             Climate
+            {activeView === 'climate' && (
+              <span className="absolute right-0 -bottom-[2px] left-0 h-[1.5px] bg-[#C9AB7A]" />
+            )}
           </button>
         </nav>
 

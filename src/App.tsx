@@ -4,7 +4,7 @@ import {
   type FragranceItem,
   type ScentFamily,
 } from './data/catalog';
-import { Header } from './components/Header';
+import { Header, type AppSectionView } from './components/Header';
 import { Hero } from './components/Hero';
 import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { BuildSection } from './components/BuildSection';
@@ -52,6 +52,7 @@ function loadInitialBag(): CartItem[] {
 export default function App() {
   const [catalog, setCatalog] = useState<FragranceItem[]>(FRAGRANCES);
   const [activeTab, setActiveTab] = useState<NavTab>('discover');
+  const [activeView, setActiveView] = useState<AppSectionView>('shop');
   const [selectedFamily, setSelectedFamily] = useState<'All scents' | ScentFamily>('All scents');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -217,33 +218,66 @@ export default function App() {
     return list;
   }, [catalog, newArrivals, activeTab, selectedFamily, searchQuery, sortBy]);
 
+  const scrollToTopInstant = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const scrollToCatalog = () => {
-    document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+    setActiveView('shop');
+    window.setTimeout(() => {
+      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
   };
 
-  const scrollToBuild = () => {
-    document.getElementById('build')?.scrollIntoView({ behavior: 'smooth' });
+  const openBuildView = () => {
+    setActiveView('build');
+    setSearchOpen(false);
+    scrollToTopInstant();
   };
 
-  const scrollToLayering = () => {
-    document.getElementById('layering-lab')?.scrollIntoView({ behavior: 'smooth' });
+  const openLayerView = () => {
+    setActiveView('layer');
+    setSearchOpen(false);
+    scrollToTopInstant();
   };
 
-  const scrollToClimate = () => {
-    document.getElementById('climate')?.scrollIntoView({ behavior: 'smooth' });
+  const openClimateView = () => {
+    setActiveView('climate');
+    setSearchOpen(false);
+    scrollToTopInstant();
   };
 
   const handleSelectTab = (tab: NavTab) => {
+    const wasAway = activeView !== 'shop';
+    setActiveView('shop');
     setActiveTab(tab);
     setSelectedFamily('All scents');
-    scrollToCatalog();
+    if (tab === 'discover') {
+      scrollToTopInstant();
+    } else if (wasAway) {
+      window.setTimeout(() => {
+        document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    } else {
+      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   const handleToggleSearch = () => {
+    if (activeView !== 'shop') {
+      setActiveView('shop');
+      setSearchOpen(true);
+      window.setTimeout(() => {
+        document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return;
+    }
     setSearchOpen((prev) => {
       const next = !prev;
       if (next) {
-        window.setTimeout(() => scrollToCatalog(), 60);
+        window.setTimeout(() => {
+          document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+        }, 60);
       }
       return next;
     });
@@ -410,83 +444,88 @@ export default function App() {
     <div className="min-h-screen bg-[#0E0C0A] text-[#F5EFE6]">
       <Header
         activeTab={activeTab}
+        activeView={activeView}
         onSelectTab={handleSelectTab}
-        onBuildClick={scrollToBuild}
-        onLayerClick={scrollToLayering}
-        onClimateClick={scrollToClimate}
+        onBuildClick={openBuildView}
+        onLayerClick={openLayerView}
+        onClimateClick={openClimateView}
         searchOpen={searchOpen}
         onToggleSearch={handleToggleSearch}
         bagCount={bagCount}
         onOpenBag={() => setBagOpen(true)}
       />
 
-      <main>
-        <Hero onDiscoverClick={scrollToCatalog} onBuildClick={scrollToBuild} />
-
-        {activeTab === 'discover' && !searchQuery.trim() && (
-          <NewArrivalsSection
-            items={newArrivals}
-            onViewAll={() => handleSelectTab('new')}
+      <main className="min-h-[calc(100vh-11rem)]">
+        {activeView === 'build' ? (
+          <BuildSection
+            catalog={catalog}
             onQuickAdd={(item) => addToBag(item, item.sizeMl)}
             onExplore={(item) => setActiveScentId(item.id)}
-            onBuyNow={(item) => handleBuyNow(item, item.sizeMl)}
-            ownerMode={Boolean(ownerToken)}
-            ownerSourcing={ownerSourcing}
-            updatingStockId={updatingStockId}
-            onAdjustStock={handleAdjustStock}
           />
+        ) : activeView === 'layer' ? (
+          <LayeringLabSection
+            catalog={catalog}
+            onQuickAdd={(item) => addToBag(item, item.sizeMl)}
+            onExplore={(item) => setActiveScentId(item.id)}
+          />
+        ) : activeView === 'climate' ? (
+          <ClimateSection
+            catalog={catalog}
+            onQuickAdd={(item) => addToBag(item, item.sizeMl)}
+            onExplore={(item) => setActiveScentId(item.id)}
+          />
+        ) : (
+          <>
+            <Hero onDiscoverClick={scrollToCatalog} onBuildClick={openBuildView} />
+
+            {activeTab === 'discover' && !searchQuery.trim() && (
+              <NewArrivalsSection
+                items={newArrivals}
+                onViewAll={() => handleSelectTab('new')}
+                onQuickAdd={(item) => addToBag(item, item.sizeMl)}
+                onExplore={(item) => setActiveScentId(item.id)}
+                onBuyNow={(item) => handleBuyNow(item, item.sizeMl)}
+                ownerMode={Boolean(ownerToken)}
+                ownerSourcing={ownerSourcing}
+                updatingStockId={updatingStockId}
+                onAdjustStock={handleAdjustStock}
+              />
+            )}
+
+            <CatalogSection
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              selectedFamily={selectedFamily}
+              onSelectFamily={setSelectedFamily}
+              sortBy={sortBy}
+              onChangeSort={setSortBy}
+              searchOpen={searchOpen}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onCloseSearch={() => {
+                setSearchOpen(false);
+                setSearchQuery('');
+              }}
+              items={filteredFragrances}
+              onQuickAdd={(item) => addToBag(item, item.sizeMl)}
+              onExplore={(item) => setActiveScentId(item.id)}
+              onBuyNow={(item) => handleBuyNow(item, item.sizeMl)}
+              ownerMode={Boolean(ownerToken)}
+              ownerSourcing={ownerSourcing}
+              totalCatalogUnits={totalCatalogUnits}
+              updatingStockId={updatingStockId}
+              onAdjustStock={handleAdjustStock}
+              onLockOwner={handleLockOwner}
+            />
+          </>
         )}
-
-        <BuildSection
-          catalog={catalog}
-          onQuickAdd={(item) => addToBag(item, item.sizeMl)}
-          onExplore={(item) => setActiveScentId(item.id)}
-        />
-
-        <LayeringLabSection
-          catalog={catalog}
-          onQuickAdd={(item) => addToBag(item, item.sizeMl)}
-          onExplore={(item) => setActiveScentId(item.id)}
-        />
-
-        <ClimateSection
-          catalog={catalog}
-          onQuickAdd={(item) => addToBag(item, item.sizeMl)}
-          onExplore={(item) => setActiveScentId(item.id)}
-        />
-
-        <CatalogSection
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          selectedFamily={selectedFamily}
-          onSelectFamily={setSelectedFamily}
-          sortBy={sortBy}
-          onChangeSort={setSortBy}
-          searchOpen={searchOpen}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          onCloseSearch={() => {
-            setSearchOpen(false);
-            setSearchQuery('');
-          }}
-          items={filteredFragrances}
-          onQuickAdd={(item) => addToBag(item, item.sizeMl)}
-          onExplore={(item) => setActiveScentId(item.id)}
-          onBuyNow={(item) => handleBuyNow(item, item.sizeMl)}
-          ownerMode={Boolean(ownerToken)}
-          ownerSourcing={ownerSourcing}
-          totalCatalogUnits={totalCatalogUnits}
-          updatingStockId={updatingStockId}
-          onAdjustStock={handleAdjustStock}
-          onLockOwner={handleLockOwner}
-        />
       </main>
 
       <Footer
         onSelectTab={handleSelectTab}
-        onBuildClick={scrollToBuild}
-        onLayerClick={scrollToLayering}
-        onClimateClick={scrollToClimate}
+        onBuildClick={openBuildView}
+        onLayerClick={openLayerView}
+        onClimateClick={openClimateView}
         onOpenCheckout={handleOpenBagCheckout}
         onCopyrightTripleClick={() => {
           if (!ownerToken) setOwnerModalOpen(true);
