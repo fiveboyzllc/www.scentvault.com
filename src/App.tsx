@@ -7,6 +7,7 @@ import {
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { NewArrivalsSection } from './components/NewArrivalsSection';
+import { BuildSection } from './components/BuildSection';
 import { CatalogSection } from './components/CatalogSection';
 import { ScentDetailDrawer } from './components/ScentDetailDrawer';
 import { CartDrawer } from './components/CartDrawer';
@@ -211,6 +212,10 @@ export default function App() {
     document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const scrollToBuild = () => {
+    document.getElementById('build')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   const handleSelectTab = (tab: NavTab) => {
     setActiveTab(tab);
     setSelectedFamily('All scents');
@@ -389,6 +394,7 @@ export default function App() {
       <Header
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
+        onBuildClick={scrollToBuild}
         searchOpen={searchOpen}
         onToggleSearch={handleToggleSearch}
         bagCount={bagCount}
@@ -396,7 +402,7 @@ export default function App() {
       />
 
       <main>
-        <Hero onDiscoverClick={scrollToCatalog} />
+        <Hero onDiscoverClick={scrollToCatalog} onBuildClick={scrollToBuild} />
 
         {activeTab === 'discover' && !searchQuery.trim() && (
           <NewArrivalsSection
@@ -411,6 +417,12 @@ export default function App() {
             onAdjustStock={handleAdjustStock}
           />
         )}
+
+        <BuildSection
+          catalog={catalog}
+          onQuickAdd={(item) => addToBag(item, item.sizeMl)}
+          onExplore={(item) => setActiveScentId(item.id)}
+        />
 
         <CatalogSection
           activeTab={activeTab}
@@ -441,6 +453,7 @@ export default function App() {
 
       <Footer
         onSelectTab={handleSelectTab}
+        onBuildClick={scrollToBuild}
         onOpenCheckout={handleOpenBagCheckout}
         onCopyrightTripleClick={() => {
           if (!ownerToken) setOwnerModalOpen(true);

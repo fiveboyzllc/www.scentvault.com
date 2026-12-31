@@ -4,11 +4,12 @@ import { HERO_SLIDES } from '../data/catalog';
 
 interface HeroProps {
   onDiscoverClick: () => void;
+  onBuildClick: () => void;
 }
 
 const SLIDE_INTERVAL_MS = 6500;
 
-export function Hero({ onDiscoverClick }: HeroProps) {
+export function Hero({ onDiscoverClick, onBuildClick }: HeroProps) {
   const [motionEnabled, setMotionEnabled] = useState(() => {
     if (typeof window === 'undefined') return true;
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -135,6 +136,13 @@ export function Hero({ onDiscoverClick }: HeroProps) {
                 className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 strokeWidth={1.6}
               />
+            </button>
+            <button
+              type="button"
+              onClick={onBuildClick}
+              className="inline-flex items-center gap-2 border border-[#FAF7F2]/35 bg-[#140D08]/45 px-6 py-4 text-sm font-medium text-[#FAF7F2] backdrop-blur-sm transition-colors duration-200 hover:border-[#D8BC8E] hover:text-[#D8BC8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8BC8E]"
+            >
+              <span>Build your scent</span>
             </button>
           </div>
         </div>

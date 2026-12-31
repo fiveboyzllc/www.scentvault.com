@@ -4,6 +4,7 @@ import type { NavTab } from '../types';
 interface HeaderProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onBuildClick: () => void;
   searchOpen: boolean;
   onToggleSearch: () => void;
   bagCount: number;
@@ -13,6 +14,7 @@ interface HeaderProps {
 export function Header({
   activeTab,
   onSelectTab,
+  onBuildClick,
   searchOpen,
   onToggleSearch,
   bagCount,
@@ -56,7 +58,7 @@ export function Header({
         {/* Zone 2: Clean typography navigation */}
         <nav
           aria-label="Primary navigation"
-          className="flex items-center gap-6 sm:gap-10"
+          className="no-scrollbar flex min-w-0 items-center gap-4 overflow-x-auto sm:gap-8 md:gap-10"
         >
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
@@ -78,6 +80,13 @@ export function Header({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={onBuildClick}
+            className="relative shrink-0 whitespace-nowrap py-1 text-sm font-normal text-[#D8BC8E] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+          >
+            Build
+          </button>
         </nav>
 
         {/* Zone 3: Search & Bag controls */}

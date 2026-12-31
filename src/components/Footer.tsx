@@ -3,12 +3,14 @@ import type { NavTab } from '../types';
 
 interface FooterProps {
   onSelectTab: (tab: NavTab) => void;
+  onBuildClick: () => void;
   onOpenCheckout: () => void;
   onCopyrightTripleClick?: () => void;
 }
 
 export function Footer({
   onSelectTab,
+  onBuildClick,
   onOpenCheckout,
   onCopyrightTripleClick,
 }: FooterProps) {
@@ -74,6 +76,13 @@ export function Footer({
               className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
             >
               Women’s vault
+            </button>
+            <button
+              type="button"
+              onClick={onBuildClick}
+              className="w-fit text-left text-[#D8BC8E] transition-colors hover:text-[#F5EFE6]"
+            >
+              Build your scent
             </button>
           </div>
 
