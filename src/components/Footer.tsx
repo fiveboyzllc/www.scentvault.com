@@ -56,6 +56,13 @@ export function Footer({
             </button>
             <button
               type="button"
+              onClick={() => onSelectTab('new')}
+              className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
+            >
+              New arrivals
+            </button>
+            <button
+              type="button"
               onClick={() => onSelectTab('men')}
               className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
             >

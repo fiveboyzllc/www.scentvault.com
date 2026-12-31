@@ -20,6 +20,7 @@ export function Header({
 }: HeaderProps) {
   const navItems: Array<{ id: NavTab; label: string }> = [
     { id: 'discover', label: 'Discover' },
+    { id: 'new', label: 'New' },
     { id: 'men', label: 'Men' },
     { id: 'women', label: 'Women' },
   ];

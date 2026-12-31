@@ -8,6 +8,7 @@ import {
   FRAGRANCES,
   FREE_SHIPPING_THRESHOLD,
 } from './src/data/catalog.ts';
+import { OWNER_SOURCING } from './server/ownerSourcing.ts';
 
 dotenv.config();
 
@@ -513,6 +514,16 @@ async function startServer() {
     ownerLoginAttempts.delete(clientIp);
     const token = createOwnerToken();
     res.json({ token, expiresInSeconds: Math.floor(OWNER_TOKEN_TTL_MS / 1000) });
+  });
+
+  app.get('/api/owner/sourcing', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractBearerToken(req.headers.authorization);
+    if (!verifyOwnerToken(token)) {
+      res.status(401).json({ error: 'Owner sign-in required to view sourcing details.' });
+      return;
+    }
+    res.json({ sourcing: OWNER_SOURCING });
   });
 
   app.patch('/api/owner/stock', (req, res) => {

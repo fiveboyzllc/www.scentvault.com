@@ -6,6 +6,7 @@ import {
 } from './data/catalog';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
+import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { CatalogSection } from './components/CatalogSection';
 import { ScentDetailDrawer } from './components/ScentDetailDrawer';
 import { CartDrawer } from './components/CartDrawer';
@@ -17,6 +18,7 @@ import type {
   CheckoutTarget,
   NavTab,
   OrderConfirmation,
+  OwnerSourcingEntry,
   SortOption,
 } from './types';
 
@@ -60,8 +62,9 @@ export default function App() {
     if (typeof window === 'undefined') return false;
     return window.location.pathname === '/owner' || window.location.hash === '#owner';
   });
-  // Held strictly in React memory so refreshing re-locks owner stock editing
+  // Held strictly in React memory so refreshing re-locks owner stock editing & sourcing
   const [ownerToken, setOwnerToken] = useState<string | null>(null);
+  const [ownerSourcing, setOwnerSourcing] = useState<Record<string, OwnerSourcingEntry>>({});
   const [updatingStockId, setUpdatingStockId] = useState<string | null>(null);
 
   const activeScent = useMemo(
@@ -131,6 +134,30 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleShortcut);
   }, [ownerToken]);
 
+  useEffect(() => {
+    if (!ownerToken) {
+      setOwnerSourcing({});
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/owner/sourcing', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { sourcing?: Record<string, OwnerSourcingEntry> } | null) => {
+        if (!cancelled && data?.sourcing && typeof data.sourcing === 'object') {
+          setOwnerSourcing(data.sourcing);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setOwnerSourcing({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerToken]);
+
   const totalCatalogUnits = useMemo(
     () => catalog.reduce((sum, item) => sum + Math.max(0, item.stock), 0),
     [catalog],
@@ -141,9 +168,15 @@ export default function App() {
     [bag],
   );
 
+  const newArrivals = useMemo(
+    () => catalog.filter((item) => item.isNew).reverse(),
+    [catalog],
+  );
+
   const filteredFragrances = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    const list = catalog.filter((item) => {
+    const baseList = activeTab === 'new' ? newArrivals : catalog;
+    const list = baseList.filter((item) => {
       if (activeTab === 'men' && item.gender !== 'men') return false;
       if (activeTab === 'women' && item.gender !== 'women') return false;
       if (selectedFamily !== 'All scents' && item.family !== selectedFamily) return false;
@@ -172,7 +205,7 @@ export default function App() {
       return [...list].sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [catalog, activeTab, selectedFamily, searchQuery, sortBy]);
+  }, [catalog, newArrivals, activeTab, selectedFamily, searchQuery, sortBy]);
 
   const scrollToCatalog = () => {
     document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
@@ -306,6 +339,7 @@ export default function App() {
 
   const handleLockOwner = () => {
     setOwnerToken(null);
+    setOwnerSourcing({});
     setToastMessage('Stock controls locked.');
   };
 
@@ -328,6 +362,7 @@ export default function App() {
       };
       if (response.status === 401) {
         setOwnerToken(null);
+        setOwnerSourcing({});
         setOwnerModalOpen(true);
         setToastMessage('Owner session expired. Please sign in again.');
         return;
@@ -363,6 +398,20 @@ export default function App() {
       <main>
         <Hero onDiscoverClick={scrollToCatalog} />
 
+        {activeTab === 'discover' && !searchQuery.trim() && (
+          <NewArrivalsSection
+            items={newArrivals}
+            onViewAll={() => handleSelectTab('new')}
+            onQuickAdd={(item) => addToBag(item, item.sizeMl)}
+            onExplore={(item) => setActiveScentId(item.id)}
+            onBuyNow={(item) => handleBuyNow(item, item.sizeMl)}
+            ownerMode={Boolean(ownerToken)}
+            ownerSourcing={ownerSourcing}
+            updatingStockId={updatingStockId}
+            onAdjustStock={handleAdjustStock}
+          />
+        )}
+
         <CatalogSection
           activeTab={activeTab}
           onSelectTab={setActiveTab}
@@ -382,6 +431,7 @@ export default function App() {
           onExplore={(item) => setActiveScentId(item.id)}
           onBuyNow={(item) => handleBuyNow(item, item.sizeMl)}
           ownerMode={Boolean(ownerToken)}
+          ownerSourcing={ownerSourcing}
           totalCatalogUnits={totalCatalogUnits}
           updatingStockId={updatingStockId}
           onAdjustStock={handleAdjustStock}

@@ -1,4 +1,4 @@
-export type NavTab = 'discover' | 'men' | 'women';
+export type NavTab = 'discover' | 'new' | 'men' | 'women';
 
 export type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
@@ -37,3 +37,11 @@ export type CheckoutTarget = {
   mode: 'bag' | 'single';
   items: CartItem[];
 };
+
+export interface OwnerSourcingEntry {
+  store: string;
+  url: string;
+  buyPrice: number;
+  sizeLabel: string;
+  note?: string;
+}

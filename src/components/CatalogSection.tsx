@@ -5,8 +5,9 @@ import {
   type FragranceItem,
   type ScentFamily,
 } from '../data/catalog';
-import type { NavTab, SortOption } from '../types';
+import type { NavTab, OwnerSourcingEntry, SortOption } from '../types';
 import { BottleArtwork } from './BottleArtwork';
+import { OwnerSourcingCard } from './OwnerSourcingCard';
 
 interface CatalogSectionProps {
   activeTab: NavTab;
@@ -24,6 +25,7 @@ interface CatalogSectionProps {
   onExplore: (item: FragranceItem) => void;
   onBuyNow: (item: FragranceItem) => void;
   ownerMode?: boolean;
+  ownerSourcing?: Record<string, OwnerSourcingEntry>;
   totalCatalogUnits?: number;
   updatingStockId?: string | null;
   onAdjustStock?: (item: FragranceItem, delta: number) => void;
@@ -46,24 +48,29 @@ export function CatalogSection({
   onExplore,
   onBuyNow,
   ownerMode = false,
+  ownerSourcing,
   totalCatalogUnits = 0,
   updatingStockId = null,
   onAdjustStock,
   onLockOwner,
 }: CatalogSectionProps) {
   const sectionHeading =
-    activeTab === 'men'
-      ? "Men's Vault"
-      : activeTab === 'women'
-        ? "Women's Vault"
-        : 'The Collection';
+    activeTab === 'new'
+      ? 'New Arrivals'
+      : activeTab === 'men'
+        ? "Men's Vault"
+        : activeTab === 'women'
+          ? "Women's Vault"
+          : 'The Collection';
 
   const sectionSub =
-    activeTab === 'women'
-      ? 'Velvety vanillas, airy florals, spun berries, and modern designer icons — authentic bottles priced fairly.'
-      : activeTab === 'men'
-        ? 'Warm vanillas, tropical extraits, clean aromatics, and evening signatures — authentic bottles priced fairly.'
-        : 'Authentic men’s and women’s fragrances — Middle Eastern hits and designer icons priced fairly.';
+    activeTab === 'new'
+      ? 'Every recently added fragrance — designer icons and Middle Eastern hits together in one place.'
+      : activeTab === 'women'
+        ? 'Velvety vanillas, airy florals, spun berries, and modern designer icons — authentic bottles priced fairly.'
+        : activeTab === 'men'
+          ? 'Warm vanillas, tropical extraits, clean aromatics, and evening signatures — authentic bottles priced fairly.'
+          : 'Authentic men’s and women’s fragrances — Middle Eastern hits and designer icons priced fairly.';
 
   return (
     <section
@@ -238,7 +245,7 @@ export function CatalogSection({
                   </button>
 
                   <span className="pointer-events-none absolute top-2.5 left-2.5 text-[8.5px] font-medium tracking-[0.14em] text-[#5C5147] uppercase">
-                    {item.kicker}
+                    {item.isNew ? 'New' : item.kicker}
                   </span>
 
                   <button
@@ -262,7 +269,7 @@ export function CatalogSection({
                     <p className="truncate text-[9.5px] font-medium tracking-[0.1em] text-[#C9AB7A] uppercase">
                       {item.house}
                     </p>
-                    {activeTab === 'discover' && (
+                    {(activeTab === 'discover' || activeTab === 'new') && (
                       <span className="shrink-0 text-[9px] tracking-[0.08em] text-[#7F7468] uppercase">
                         {item.gender === 'women' ? 'Women' : 'Men'}
                       </span>
@@ -307,43 +314,52 @@ export function CatalogSection({
                     </p>
                   ) : null}
 
-                  {/* Owner-only inline stock controls (never rendered for shoppers) */}
+                  {/* Owner-only inline stock & sourcing controls (never rendered for shoppers) */}
                   {ownerMode && onAdjustStock && (
-                    <div className="mt-2.5 flex items-center justify-between gap-1.5 border border-[#4E3E2E] bg-[#16120E] px-2 py-1.5">
-                      <button
-                        type="button"
-                        disabled={updatingStockId === item.id || item.stock <= 0}
-                        onClick={() => onAdjustStock(item, -1)}
-                        aria-label={`Remove 1 ${item.name} from stock`}
-                        className="flex h-6 w-6 items-center justify-center border border-[#3E3226] bg-[#0E0C0A] text-[#F5EFE6] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A] disabled:cursor-not-allowed disabled:opacity-35"
-                      >
-                        <Minus className="h-3 w-3" strokeWidth={1.8} />
-                      </button>
-
-                      <span className="min-w-[2.2rem] text-center text-[11.5px] font-semibold tabular-nums text-[#F5EFE6]">
-                        {item.stock}
-                      </span>
-
-                      <div className="flex items-center gap-1">
+                    <div className="mt-2.5">
+                      <div className="flex items-center justify-between gap-1.5 border border-[#4E3E2E] bg-[#16120E] px-2 py-1.5">
                         <button
                           type="button"
-                          disabled={updatingStockId === item.id}
-                          onClick={() => onAdjustStock(item, 1)}
-                          aria-label={`Add 1 ${item.name} to stock`}
+                          disabled={updatingStockId === item.id || item.stock <= 0}
+                          onClick={() => onAdjustStock(item, -1)}
+                          aria-label={`Remove 1 ${item.name} from stock`}
                           className="flex h-6 w-6 items-center justify-center border border-[#3E3226] bg-[#0E0C0A] text-[#F5EFE6] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A] disabled:cursor-not-allowed disabled:opacity-35"
                         >
-                          <Plus className="h-3 w-3" strokeWidth={1.8} />
+                          <Minus className="h-3 w-3" strokeWidth={1.8} />
                         </button>
-                        <button
-                          type="button"
-                          disabled={updatingStockId === item.id}
-                          onClick={() => onAdjustStock(item, 5)}
-                          aria-label={`Add 5 ${item.name} to stock`}
-                          className="flex h-6 items-center justify-center border border-[#5A4733] bg-[#211B15] px-1.5 text-[10px] font-semibold text-[#C9AB7A] transition-colors hover:border-[#C9AB7A] hover:bg-[#2B231B] disabled:cursor-not-allowed disabled:opacity-35"
-                        >
-                          +5
-                        </button>
+
+                        <span className="min-w-[2.2rem] text-center text-[11.5px] font-semibold tabular-nums text-[#F5EFE6]">
+                          {item.stock}
+                        </span>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={updatingStockId === item.id}
+                            onClick={() => onAdjustStock(item, 1)}
+                            aria-label={`Add 1 ${item.name} to stock`}
+                            className="flex h-6 w-6 items-center justify-center border border-[#3E3226] bg-[#0E0C0A] text-[#F5EFE6] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A] disabled:cursor-not-allowed disabled:opacity-35"
+                          >
+                            <Plus className="h-3 w-3" strokeWidth={1.8} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={updatingStockId === item.id}
+                            onClick={() => onAdjustStock(item, 5)}
+                            aria-label={`Add 5 ${item.name} to stock`}
+                            className="flex h-6 items-center justify-center border border-[#5A4733] bg-[#211B15] px-1.5 text-[10px] font-semibold text-[#C9AB7A] transition-colors hover:border-[#C9AB7A] hover:bg-[#2B231B] disabled:cursor-not-allowed disabled:opacity-35"
+                          >
+                            +5
+                          </button>
+                        </div>
                       </div>
+
+                      {ownerSourcing?.[item.id] && (
+                        <OwnerSourcingCard
+                          sourcing={ownerSourcing[item.id]}
+                          sellPrice={item.price}
+                        />
+                      )}
                     </div>
                   )}
 
