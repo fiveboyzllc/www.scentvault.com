@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Wind, X } from 'lucide-react';
 import { LOW_STOCK_THRESHOLD, type FragranceItem } from '../data/catalog';
+import { getAtomizerProfile } from '../data/atomizers';
 import { BottleArtwork } from './BottleArtwork';
 
 interface ScentDetailDrawerProps {
@@ -8,6 +9,8 @@ interface ScentDetailDrawerProps {
   onClose: () => void;
   onAddToBag: (item: FragranceItem, sizeMl: number) => void;
   onBuyNow: (item: FragranceItem, sizeMl: number) => void;
+  onCheckAtomizer: (item: FragranceItem) => void;
+  suspended?: boolean;
 }
 
 function StrengthScale({ label, value }: { label: string; value: number }) {
@@ -36,8 +39,11 @@ export function ScentDetailDrawer({
   onClose,
   onAddToBag,
   onBuyNow,
+  onCheckAtomizer,
+  suspended = false,
 }: ScentDetailDrawerProps) {
   const [selectedSize, setSelectedSize] = useState<number>(item?.sizeMl ?? 100);
+  const atomizer = useMemo(() => (item ? getAtomizerProfile(item) : null), [item]);
 
   useEffect(() => {
     if (item) {
@@ -46,13 +52,13 @@ export function ScentDetailDrawer({
   }, [item]);
 
   useEffect(() => {
-    if (!item) return;
+    if (!item || suspended) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [item, onClose]);
+  }, [item, suspended, onClose]);
 
   if (!item) return null;
 
@@ -95,6 +101,30 @@ export function ScentDetailDrawer({
         >
           <BottleArtwork item={item} />
         </div>
+
+        {/* Check Atomizer trigger */}
+        {atomizer && (
+          <div className="mx-6 mt-3">
+            <button
+              type="button"
+              onClick={() => onCheckAtomizer(item)}
+              className="flex w-full items-center justify-between gap-3 border border-[#3B3025] bg-[#191511] px-4 py-3 text-left transition-colors hover:border-[#C9AB7A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#F5EFE6]">
+                  Check Atomizer
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-[#A69A8C]">
+                  {atomizer.sprayPatternTag} · ~{atomizer.mlPerSpray.toFixed(2)} ml/push · {atomizer.pressurized ? 'Pressurized' : 'Standard'}
+                </p>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap bg-[#C9AB7A]/15 px-3 py-1.5 text-[11px] font-medium text-[#D8BC8E]">
+                <Wind className="h-3.5 w-3.5" strokeWidth={1.7} />
+                <span>Test spray</span>
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Details */}
         <div className="flex flex-1 flex-col px-6 pt-6 pb-8">

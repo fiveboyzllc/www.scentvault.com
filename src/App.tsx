@@ -8,8 +8,11 @@ import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { BuildSection } from './components/BuildSection';
+import { LayeringLabSection } from './components/LayeringLabSection';
+import { ClimateSection } from './components/ClimateSection';
 import { CatalogSection } from './components/CatalogSection';
 import { ScentDetailDrawer } from './components/ScentDetailDrawer';
+import { AtomizerModal } from './components/AtomizerModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutModal } from './components/CheckoutModal';
 import { OwnerStockModal } from './components/OwnerStockModal';
@@ -57,6 +60,7 @@ export default function App() {
   const [bag, setBag] = useState<CartItem[]>(loadInitialBag);
   const [bagOpen, setBagOpen] = useState(false);
   const [activeScentId, setActiveScentId] = useState<string | null>(null);
+  const [atomizerScentId, setAtomizerScentId] = useState<string | null>(null);
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [ownerModalOpen, setOwnerModalOpen] = useState<boolean>(() => {
@@ -71,6 +75,11 @@ export default function App() {
   const activeScent = useMemo(
     () => (activeScentId ? catalog.find((item) => item.id === activeScentId) ?? null : null),
     [activeScentId, catalog],
+  );
+
+  const atomizerScent = useMemo(
+    () => (atomizerScentId ? catalog.find((item) => item.id === atomizerScentId) ?? null : null),
+    [atomizerScentId, catalog],
   );
 
   // Sync live stock counts on mount
@@ -214,6 +223,14 @@ export default function App() {
 
   const scrollToBuild = () => {
     document.getElementById('build')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const scrollToLayering = () => {
+    document.getElementById('layering-lab')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const scrollToClimate = () => {
+    document.getElementById('climate')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   const handleSelectTab = (tab: NavTab) => {
@@ -395,6 +412,8 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         onBuildClick={scrollToBuild}
+        onLayerClick={scrollToLayering}
+        onClimateClick={scrollToClimate}
         searchOpen={searchOpen}
         onToggleSearch={handleToggleSearch}
         bagCount={bagCount}
@@ -419,6 +438,18 @@ export default function App() {
         )}
 
         <BuildSection
+          catalog={catalog}
+          onQuickAdd={(item) => addToBag(item, item.sizeMl)}
+          onExplore={(item) => setActiveScentId(item.id)}
+        />
+
+        <LayeringLabSection
+          catalog={catalog}
+          onQuickAdd={(item) => addToBag(item, item.sizeMl)}
+          onExplore={(item) => setActiveScentId(item.id)}
+        />
+
+        <ClimateSection
           catalog={catalog}
           onQuickAdd={(item) => addToBag(item, item.sizeMl)}
           onExplore={(item) => setActiveScentId(item.id)}
@@ -454,6 +485,8 @@ export default function App() {
       <Footer
         onSelectTab={handleSelectTab}
         onBuildClick={scrollToBuild}
+        onLayerClick={scrollToLayering}
+        onClimateClick={scrollToClimate}
         onOpenCheckout={handleOpenBagCheckout}
         onCopyrightTripleClick={() => {
           if (!ownerToken) setOwnerModalOpen(true);
@@ -462,6 +495,7 @@ export default function App() {
 
       <ScentDetailDrawer
         item={activeScent}
+        suspended={Boolean(atomizerScent)}
         onClose={() => setActiveScentId(null)}
         onAddToBag={(item, sizeMl) => {
           addToBag(item, sizeMl);
@@ -469,6 +503,17 @@ export default function App() {
           setBagOpen(true);
         }}
         onBuyNow={handleBuyNow}
+        onCheckAtomizer={(item) => setAtomizerScentId(item.id)}
+      />
+
+      <AtomizerModal
+        item={atomizerScent}
+        onClose={() => setAtomizerScentId(null)}
+        onAddToBag={(item, sizeMl) => {
+          addToBag(item, sizeMl);
+          setActiveScentId(null);
+          setBagOpen(true);
+        }}
       />
 
       <CartDrawer

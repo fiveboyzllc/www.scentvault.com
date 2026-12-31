@@ -5,6 +5,8 @@ interface HeaderProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   onBuildClick: () => void;
+  onLayerClick: () => void;
+  onClimateClick: () => void;
   searchOpen: boolean;
   onToggleSearch: () => void;
   bagCount: number;
@@ -15,6 +17,8 @@ export function Header({
   activeTab,
   onSelectTab,
   onBuildClick,
+  onLayerClick,
+  onClimateClick,
   searchOpen,
   onToggleSearch,
   bagCount,
@@ -86,6 +90,20 @@ export function Header({
             className="relative shrink-0 whitespace-nowrap py-1 text-sm font-normal text-[#D8BC8E] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
           >
             Build
+          </button>
+          <button
+            type="button"
+            onClick={onLayerClick}
+            className="relative shrink-0 whitespace-nowrap py-1 text-sm font-normal text-[#D8BC8E] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+          >
+            Layer Lab
+          </button>
+          <button
+            type="button"
+            onClick={onClimateClick}
+            className="relative shrink-0 whitespace-nowrap py-1 text-sm font-normal text-[#D8BC8E] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+          >
+            Climate
           </button>
         </nav>
 

@@ -225,6 +225,221 @@
   scrollbar-width: none;
 }
 
+@keyframes sprayConeBurst {
+  0% {
+    opacity: 0;
+    transform: translateX(0) scale(0.2, 0.35);
+  }
+  18% {
+    opacity: 0.72;
+    transform: translateX(10px) scale(0.85, 0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(46px) scale(1.22, 1.35);
+  }
+}
+
+@keyframes sprayDroplet {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.5);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 140px), var(--dy, 0px), 0) scale(1.55);
+  }
+}
+
+@keyframes bottlePressPulse {
+  0% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(3px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.spray-cone-burst {
+  transform-origin: left center;
+  animation: sprayConeBurst var(--burst-ms, 760ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.spray-droplet {
+  animation: sprayDroplet var(--burst-ms, 760ms) cubic-bezier(0.12, 0.85, 0.32, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.bottle-press-pulse {
+  animation: bottlePressPulse 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+@keyframes climateSnowFall {
+  0% {
+    transform: translate3d(0, -16px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  88% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(var(--drift, 24px), 390px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes climateLeafDrift {
+  0% {
+    transform: translate3d(-20px, -16px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(140px, 380px, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+@keyframes climateWaveShift {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-22px);
+  }
+}
+
+@keyframes climatePalmSway {
+  0%, 100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes climateSunPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes climateShiver {
+  0%, 100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  20% {
+    transform: translateX(-2.5px) rotate(-0.8deg);
+  }
+  40% {
+    transform: translateX(2.5px) rotate(0.8deg);
+  }
+  60% {
+    transform: translateX(-2px) rotate(-0.6deg);
+  }
+  80% {
+    transform: translateX(2px) rotate(0.6deg);
+  }
+}
+
+@keyframes climateHappyBob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes climateTearDrop {
+  0% {
+    transform: translateY(0) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(22px) scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes climateHeatShimmer {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.65;
+    transform: translateY(-8px);
+  }
+}
+
+.climate-snow {
+  animation: climateSnowFall var(--dur, 6s) linear infinite;
+  will-change: transform, opacity;
+}
+
+.climate-leaf {
+  animation: climateLeafDrift var(--dur, 7s) linear infinite;
+  will-change: transform, opacity;
+}
+
+.climate-wave {
+  animation: climateWaveShift 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.climate-palm {
+  transform-origin: bottom right;
+  animation: climatePalmSway 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.climate-sun {
+  animation: climateSunPulse 4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.climate-shiver {
+  animation: climateShiver 0.52s ease-in-out infinite;
+  will-change: transform;
+}
+
+.climate-bob {
+  animation: climateHappyBob 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.climate-tear {
+  animation: climateTearDrop 1.7s ease-in infinite;
+  will-change: transform, opacity;
+}
+
+.climate-shimmer {
+  animation: climateHeatShimmer 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-drift,
   .ingredient-float-a,
@@ -236,7 +451,19 @@
   .liquid-wave,
   .mist-bubble,
   .blend-progress-bar,
-  .match-fade-in {
+  .match-fade-in,
+  .spray-cone-burst,
+  .spray-droplet,
+  .bottle-press-pulse,
+  .climate-snow,
+  .climate-leaf,
+  .climate-wave,
+  .climate-palm,
+  .climate-sun,
+  .climate-shiver,
+  .climate-bob,
+  .climate-tear,
+  .climate-shimmer {
     animation: none !important;
   }
 }

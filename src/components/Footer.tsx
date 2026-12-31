@@ -4,6 +4,8 @@ import type { NavTab } from '../types';
 interface FooterProps {
   onSelectTab: (tab: NavTab) => void;
   onBuildClick: () => void;
+  onLayerClick: () => void;
+  onClimateClick: () => void;
   onOpenCheckout: () => void;
   onCopyrightTripleClick?: () => void;
 }
@@ -11,6 +13,8 @@ interface FooterProps {
 export function Footer({
   onSelectTab,
   onBuildClick,
+  onLayerClick,
+  onClimateClick,
   onOpenCheckout,
   onCopyrightTripleClick,
 }: FooterProps) {
@@ -83,6 +87,20 @@ export function Footer({
               className="w-fit text-left text-[#D8BC8E] transition-colors hover:text-[#F5EFE6]"
             >
               Build your scent
+            </button>
+            <button
+              type="button"
+              onClick={onLayerClick}
+              className="w-fit text-left text-[#D8BC8E] transition-colors hover:text-[#F5EFE6]"
+            >
+              Layering lab
+            </button>
+            <button
+              type="button"
+              onClick={onClimateClick}
+              className="w-fit text-left text-[#D8BC8E] transition-colors hover:text-[#F5EFE6]"
+            >
+              Climate check
             </button>
           </div>
 
