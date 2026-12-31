@@ -231,7 +231,7 @@ export function BlendingBottle({
           fontSize="9.5"
           letterSpacing="2.2"
         >
-          SCENT VAULT
+          COLOGNE ROW
         </text>
         <line x1="68" y1="156" x2="112" y2="156" stroke="#C9AB7A" strokeOpacity="0.45" strokeWidth="0.6" />
         <text

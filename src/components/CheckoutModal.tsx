@@ -264,7 +264,7 @@ export function CheckoutModal({
         <div className="flex items-center justify-between border-b border-[#2A221B] px-6 py-4 sm:px-8">
           <div>
             <p className="font-serif text-2xl font-normal text-[#F5EFE6]">
-              {step === 'confirmed' ? 'Order Confirmed' : 'Scent Vault Checkout'}
+              {step === 'confirmed' ? 'Order Confirmed' : 'Cologne Row Checkout'}
             </p>
             <div className="mt-1 flex items-center gap-3 text-[11px] tracking-[0.12em] text-[#8E8275] uppercase">
               <span className={stepIndex >= 1 ? 'font-semibold text-[#C9AB7A]' : ''}>
@@ -730,7 +730,7 @@ export function CheckoutModal({
                   onClick={onClose}
                   className="w-full bg-[#F5EFE6] py-3.5 text-sm font-medium text-[#120F0C] transition-colors hover:bg-[#C9AB7A]"
                 >
-                  Continue exploring Scent Vault
+                  Continue exploring Cologne Row
                 </button>
               </div>
             )}

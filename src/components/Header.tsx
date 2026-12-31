@@ -49,17 +49,17 @@ export function Header({
           type="button"
           onClick={() => onSelectTab('discover')}
           className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap border border-[#4E3F2E] px-3 py-1.5 text-left transition-colors hover:border-[#C9AB7A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
-          aria-label="Scent Vault home"
+          aria-label="Cologne Row home"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden">
             <img
-              src="/logo.png"
-              alt="Scent Vault logo"
+              src="/logo.jpg"
+              alt="Cologne Row logo"
               className="h-full w-full scale-[1.85] object-contain mix-blend-lighten"
             />
           </span>
           <span className="font-serif text-lg font-medium tracking-[0.14em] text-[#F5EFE6] sm:text-xl">
-            SCENT VAULT
+            COLOGNE ROW
           </span>
         </button>
 

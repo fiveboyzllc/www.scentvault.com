@@ -426,7 +426,7 @@ export function LayeringAnimationStage({
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-2">
                 <div className="border border-[#C9AB7A]/55 bg-[#0E0C0A]/72 px-2.5 py-2 text-center backdrop-blur-[2px]">
                   <p className="text-[8px] font-medium tracking-[0.2em] text-[#C9AB7A] uppercase">
-                    Scent Vault
+                    Cologne Row
                   </p>
                   <p className="mt-0.5 font-serif text-[13px] leading-tight text-[#F5EFE6]">
                     {result && phase === 'done' ? result.blendName : 'Layer Lab'}

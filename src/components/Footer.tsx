@@ -42,7 +42,7 @@ export function Footer({
         <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
           <div>
             <p className="font-serif text-xl tracking-[0.14em] text-[#F5EFE6]">
-              SCENT VAULT
+              COLOGNE ROW
             </p>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#A69A8C]">
               Authentic men’s and women’s fragrances priced fairly — $5.99 shipping (rounded to $6 at total), free on orders $100+.
@@ -126,7 +126,7 @@ export function Footer({
 
         <div className="mt-12 flex flex-col justify-between gap-2 border-t border-[#241D17] pt-6 text-xs text-[#807468] sm:flex-row">
           <span onClick={handleCopyrightClick} className="select-none">
-            © 2026 Scent Vault. All rights reserved.
+            © 2026 Cologne Row. All rights reserved.
           </span>
           <span>Fair pricing · Verified orders · Packaged with care</span>
         </div>

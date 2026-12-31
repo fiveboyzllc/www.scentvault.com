@@ -376,8 +376,8 @@ async function sendLiveEmail(to: string, code: string): Promise<boolean> {
     body: JSON.stringify({
       from: process.env.RESEND_FROM_EMAIL,
       to: [to],
-      subject: 'Your Scent Vault verification code',
-      text: `Your Scent Vault verification code is ${code}. It expires in 10 minutes.`,
+      subject: 'Your Cologne Row verification code',
+      text: `Your Cologne Row verification code is ${code}. It expires in 10 minutes.`,
     }),
   });
   return response.ok;
@@ -390,7 +390,7 @@ async function sendLiveSms(to: string, code: string): Promise<boolean> {
   const params = new URLSearchParams({
     From: process.env.TWILIO_FROM_NUMBER!,
     To: to,
-    Body: `Scent Vault: Your verification code is ${code}. Expires in 10 minutes.`,
+    Body: `Cologne Row: Your verification code is ${code}. Expires in 10 minutes.`,
   });
   const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: 'POST',
@@ -923,11 +923,11 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Scent Vault running on http://localhost:${PORT}`);
+    console.log(`Cologne Row running on http://localhost:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start Scent Vault server:', err);
+  console.error('Failed to start Cologne Row server:', err);
   process.exit(1);
 });
