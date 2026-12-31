@@ -54,33 +54,33 @@ export interface HeroSlide {
   objectPositionClass?: string;
 }
 
-export const HERO_IMAGE_URL = '/src/assets/images/hero_liquid_brun_real_1798663006183.jpg';
+export const HERO_IMAGE_URL = '/images/hero_liquid_brun_real_1798663006183.jpg';
 
 export const HERO_SLIDES: HeroSlide[] = [
   {
     id: 'liquid-brun',
-    imageUrl: '/src/assets/images/hero_liquid_brun_real_1798663006183.jpg',
+    imageUrl: '/images/hero_liquid_brun_real_1798663006183.jpg',
     alt: 'French Avenue Liquid Brun bottle on dark stone beside sliced orange, twisted peel, vanilla orchid, vanilla pods, cinnamon sticks, and sculptural driftwood',
     notesLabel: 'Blood orange · Vanilla · Cinnamon · Woods',
     objectPositionClass: 'object-right',
   },
   {
     id: 'le-male-le-parfum',
-    imageUrl: '/src/assets/images/hero_jpg_le_male_parfum_1798718901254.jpg',
+    imageUrl: '/images/hero_jpg_le_male_parfum_1798718901254.jpg',
     alt: 'Jean Paul Gaultier Le Male Le Parfum matte black bottle on basalt stone surrounded by cardamom pods, lavender sprigs, dark vanilla bean, iris petals, and charred cedarwood',
     notesLabel: 'Cardamom · Lavender · Iris · Dark vanilla',
     objectPositionClass: 'object-right',
   },
   {
     id: 'valentino-uomo-intense',
-    imageUrl: '/src/assets/images/hero_valentino_uomo_intense_1798718903132.jpg',
+    imageUrl: '/images/hero_valentino_uomo_intense_1798718903132.jpg',
     alt: 'Valentino Uomo Born in Roma Intense studded bottle fading black to ruby on wet slate beside lavender, bourbon vanilla pods, vetiver roots, and amber resin',
     notesLabel: 'Bourbon vanilla · Lavender · Vetiver · Amber',
     objectPositionClass: 'object-right',
   },
   {
     id: 'ingredients-dark',
-    imageUrl: '/src/assets/images/hero_ingredients_dark_1798718903460.jpg',
+    imageUrl: '/images/hero_ingredients_dark_1798718903460.jpg',
     alt: 'Dark stone slab arranged with Ceylon cinnamon sticks, split Madagascar vanilla pods, roasted coffee beans, cardamom pods, golden amber resin, dried blood orange, star anise, and oud wood',
     notesLabel: 'Cinnamon · Vanilla · Espresso · Amber · Oud',
     objectPositionClass: 'object-right',
@@ -126,7 +126,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 36 }],
     cardBg: '#EFEAE3',
-    imageUrl: '/src/assets/images/official_liquid_brun.jpg',
+    imageUrl: '/images/official_liquid_brun.jpg',
     imageFitClass: 'scale-[1.22] object-[50%_72%]',
     featuredNotes: ['Vanilla', 'Cinnamon', 'Guaiac wood'],
     notes: {
@@ -157,7 +157,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 39 }],
     cardBg: '#DFECE7',
-    imageUrl: '/src/assets/images/official_khadlaj_island_shopify.jpg',
+    imageUrl: '/images/official_khadlaj_island_shopify.jpg',
     imageFitClass: 'scale-[0.9] object-center',
     featuredNotes: ['Pineapple', 'Coconut', 'Sandalwood'],
     notes: {
@@ -170,7 +170,7 @@ export const FRAGRANCES: FragranceItem[] = [
     longevity: 4,
     sillage: 4,
     season: 'Spring · Summer · Resort',
-    stock: 0,
+    stock: 1,
   },
   {
     id: 'honor-and-glory',
@@ -188,7 +188,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 32 }],
     cardBg: '#F3ECE0',
-    imageUrl: '/src/assets/images/official_honor_glory.png',
+    imageUrl: '/images/official_honor_glory.png',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Pineapple', 'Crème brûlée', 'Vanilla'],
     notes: {
@@ -219,7 +219,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 29 }],
     cardBg: '#E6EAEF',
-    imageUrl: '/src/assets/images/official_fakhar_black.jpg',
+    imageUrl: '/images/official_fakhar_black.jpg',
     imageFitClass: 'scale-[0.9] object-center',
     featuredNotes: ['Apple', 'Lavender', 'Cedar'],
     notes: {
@@ -254,7 +254,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 200, sizeOz: '6.8 oz', sizeLabel: '200 ml / 6.8 oz', price: 142 },
     ],
     cardBg: '#ECE7DF',
-    imageUrl: '/src/assets/images/official_jpg_le_male_parfum_hd.jpg',
+    imageUrl: '/images/official_jpg_le_male_parfum_hd.jpg',
     imageFitClass: 'scale-[0.9] object-center',
     featuredNotes: ['Cardamom', 'Iris', 'Vanilla'],
     notes: {
@@ -285,7 +285,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 37 }],
     cardBg: '#ECECEF',
-    imageUrl: '/src/assets/images/official_afnan_9pm.jpg',
+    imageUrl: '/images/official_afnan_9pm.jpg',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Apple', 'Cinnamon', 'Vanilla'],
     notes: {
@@ -319,7 +319,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 200, sizeOz: '6.8 oz', sizeLabel: '200 ml / 6.8 oz', price: 54 },
     ],
     cardBg: '#EAEAE6',
-    imageUrl: '/src/assets/images/official_cdnim.jpg',
+    imageUrl: '/images/official_cdnim.jpg',
     imageFitClass: 'scale-[0.9] object-center',
     featuredNotes: ['Lemon', 'Birch', 'Pineapple'],
     notes: {
@@ -350,7 +350,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 32 }],
     cardBg: '#F0EAE0',
-    imageUrl: '/src/assets/images/official_lattafa_asad.jpg',
+    imageUrl: '/images/official_lattafa_asad.jpg',
     imageFitClass: 'scale-[0.9] object-center',
     featuredNotes: ['Black pepper', 'Vanilla', 'Amber'],
     notes: {
@@ -384,7 +384,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 150, sizeOz: '5.0 oz', sizeLabel: '150 ml / 5.0 oz', price: 139 },
     ],
     cardBg: '#F1EAE1',
-    imageUrl: '/src/assets/images/official_swy_bottle.jpg',
+    imageUrl: '/images/official_swy_bottle.jpg',
     imageFitClass: 'scale-[1.04] object-center',
     featuredNotes: ['Toffee', 'Cinnamon', 'Vanilla'],
     notes: {
@@ -419,7 +419,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 200, sizeOz: '6.7 oz', sizeLabel: '200 ml / 6.7 oz', price: 149 },
     ],
     cardBg: '#E6EAEF',
-    imageUrl: '/src/assets/images/official_ysl_bottle.jpg',
+    imageUrl: '/images/official_ysl_bottle.jpg',
     imageFitClass: 'scale-[0.92] object-center',
     featuredNotes: ['Apple', 'Sage', 'Amberwood'],
     notes: {
@@ -450,7 +450,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 32 }],
     cardBg: '#E5EBF2',
-    imageUrl: '/src/assets/images/official_hawas_ice.jpg',
+    imageUrl: '/images/official_hawas_ice.jpg',
     imageFitClass: 'scale-[0.92] object-center',
     featuredNotes: ['Apple', 'Plum', 'Amber'],
     notes: {
@@ -481,7 +481,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 42 }],
     cardBg: '#F1E9DD',
-    imageUrl: '/src/assets/images/official_khamrah_hd.png',
+    imageUrl: '/images/official_khamrah_hd.png',
     imageFitClass: 'scale-[1.04] object-center',
     featuredNotes: ['Cinnamon', 'Dates', 'Vanilla'],
     notes: {
@@ -512,7 +512,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 32 }],
     cardBg: '#F4E8EC',
-    imageUrl: '/src/assets/images/official_lattafa_yara.png',
+    imageUrl: '/images/official_lattafa_yara.png',
     imageFitClass: 'scale-[1.06] object-center',
     featuredNotes: ['Orchid', 'Vanilla', 'Tropical fruit'],
     notes: {
@@ -543,7 +543,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 32 }],
     cardBg: '#F5E4EB',
-    imageUrl: '/src/assets/images/official_yara_candy.png',
+    imageUrl: '/images/official_yara_candy.png',
     imageFitClass: 'scale-[1.06] object-center',
     featuredNotes: ['Strawberry', 'Blackcurrant', 'Vanilla syrup'],
     notes: {
@@ -574,7 +574,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '105 ml / 3.6 oz',
     variants: [{ sizeMl: 105, sizeOz: '3.6 oz', sizeLabel: '105 ml / 3.6 oz', price: 42 }],
     cardBg: '#F2ECF0',
-    imageUrl: '/src/assets/images/official_white_imperiale.jpg',
+    imageUrl: '/images/official_white_imperiale.jpg',
     imageFitClass: 'scale-[0.98] object-center',
     featuredNotes: ['Lychee', 'Turkish rose', 'Vanilla'],
     notes: {
@@ -605,7 +605,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 64 }],
     cardBg: '#E7EEF4',
-    imageUrl: '/src/assets/images/official_ag_cloud.jpg',
+    imageUrl: '/images/official_ag_cloud.jpg',
     imageFitClass: 'scale-[0.96] object-center',
     featuredNotes: ['Coconut', 'Praline', 'Vanilla orchid'],
     notes: {
@@ -640,7 +640,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 90, sizeOz: '3.0 oz', sizeLabel: '90 ml / 3.0 oz', price: 129 },
     ],
     cardBg: '#F2ECE2',
-    imageUrl: '/src/assets/images/official_ysl_libre.jpg',
+    imageUrl: '/images/official_ysl_libre.jpg',
     imageFitClass: 'scale-[0.96] object-center',
     featuredNotes: ['Lavender', 'Orange blossom', 'Vanilla'],
     notes: {
@@ -675,7 +675,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 80, sizeOz: '2.7 oz', sizeLabel: '80 ml / 2.7 oz', price: 119 },
     ],
     cardBg: '#E7EBF2',
-    imageUrl: '/src/assets/images/official_ch_good_girl.png',
+    imageUrl: '/images/official_ch_good_girl.png',
     imageFitClass: 'scale-[0.98] object-center',
     featuredNotes: ['Almond', 'Tuberose', 'Tonka bean'],
     notes: {
@@ -709,7 +709,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 126 },
     ],
     cardBg: '#F4E9EE',
-    imageUrl: '/src/assets/images/official_valentino_dbir.png',
+    imageUrl: '/images/official_valentino_dbir.png',
     imageFitClass: 'scale-[0.94] object-center',
     featuredNotes: ['Blackcurrant', 'Jasmine', 'Bourbon vanilla'],
     notes: {
@@ -743,7 +743,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 100, sizeOz: '3.3 oz', sizeLabel: '100 ml / 3.3 oz', price: 99 },
     ],
     cardBg: '#F4E7EA',
-    imageUrl: '/src/assets/images/official_burberry_her.jpg',
+    imageUrl: '/images/official_burberry_her.jpg',
     imageFitClass: 'scale-[1.04] object-center',
     featuredNotes: ['Strawberry', 'Raspberry', 'Vanilla musk'],
     notes: {
@@ -775,7 +775,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 32 }],
     cardBg: '#ECE8F1',
-    imageUrl: '/src/assets/images/official_rasasi_hawas.jpg',
+    imageUrl: '/images/official_rasasi_hawas.jpg',
     imageFitClass: 'scale-[0.94] object-center',
     featuredNotes: ['Plum', 'Watery notes', 'Ambergris'],
     notes: {
@@ -806,7 +806,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 48 }],
     cardBg: '#EFEAE8',
-    imageUrl: '/src/assets/images/official_afnan_9pm_rebel.png',
+    imageUrl: '/images/official_afnan_9pm_rebel.png',
     imageFitClass: 'scale-[1.0] object-center',
     featuredNotes: ['Pineapple', 'Oakmoss', 'Caramel'],
     notes: {
@@ -837,7 +837,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 54 }],
     cardBg: '#ECECE9',
-    imageUrl: '/src/assets/images/official_afnan_supremacy_ce.png',
+    imageUrl: '/images/official_afnan_supremacy_ce.png',
     imageFitClass: 'scale-[0.94] object-center',
     featuredNotes: ['Pineapple', 'Birch', 'Oakmoss'],
     notes: {
@@ -868,7 +868,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 38 }],
     cardBg: '#F1E9DD',
-    imageUrl: '/src/assets/images/official_lattafa_khamrah_qahwa.png',
+    imageUrl: '/images/official_lattafa_khamrah_qahwa.png',
     imageFitClass: 'scale-[1.0] object-center',
     featuredNotes: ['Roasted coffee', 'Cinnamon', 'Praline'],
     notes: {
@@ -899,7 +899,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 44 }],
     cardBg: '#ECE8E1',
-    imageUrl: '/src/assets/images/official_lattafa_his_confession.png',
+    imageUrl: '/images/official_lattafa_his_confession.png',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Iris', 'Vanilla', 'Incense'],
     notes: {
@@ -930,7 +930,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 34 }],
     cardBg: '#F1E8E1',
-    imageUrl: '/src/assets/images/official_lattafa_asad_bourbon.jpg',
+    imageUrl: '/images/official_lattafa_asad_bourbon.jpg',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Bourbon vanilla', 'Cacao', 'Pink pepper'],
     notes: {
@@ -961,7 +961,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 32 }],
     cardBg: '#F2ECE0',
-    imageUrl: '/src/assets/images/official_lattafa_the_kingdom.png',
+    imageUrl: '/images/official_lattafa_the_kingdom.png',
     imageFitClass: 'scale-[0.94] object-center',
     featuredNotes: ['Lavender', 'Vanilla', 'Tobacco'],
     notes: {
@@ -992,7 +992,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '90 ml / 3.0 oz',
     variants: [{ sizeMl: 90, sizeOz: '3.0 oz', sizeLabel: '90 ml / 3.0 oz', price: 22 }],
     cardBg: '#EFEBE3',
-    imageUrl: '/src/assets/images/official_lattafa_qaed_al_fursan.jpg',
+    imageUrl: '/images/official_lattafa_qaed_al_fursan.jpg',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Pineapple', 'Saffron', 'Amber'],
     notes: {
@@ -1026,7 +1026,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 200, sizeOz: '6.8 oz', sizeLabel: '200 ml / 6.8 oz', price: 54 },
     ],
     cardBg: '#E4EFEA',
-    imageUrl: '/src/assets/images/official_armaf_odyssey_aqua.jpg',
+    imageUrl: '/images/official_armaf_odyssey_aqua.jpg',
     imageFitClass: 'scale-[0.94] object-center',
     featuredNotes: ['Grapefruit', 'Mint', 'Ambroxan'],
     notes: {
@@ -1057,7 +1057,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 39 }],
     cardBg: '#E9ECEF',
-    imageUrl: '/src/assets/images/official_lattafa_maahir_legacy.png',
+    imageUrl: '/images/official_lattafa_maahir_legacy.png',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Lime', 'Mint', 'Ambroxan'],
     notes: {
@@ -1093,7 +1093,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 200, sizeOz: '6.8 oz', sizeLabel: '200 ml / 6.8 oz', price: 209 },
     ],
     cardBg: '#E4EAF0',
-    imageUrl: '/src/assets/images/official_dior_sauvage_edp.png',
+    imageUrl: '/images/official_dior_sauvage_edp.png',
     imageFitClass: 'scale-[0.96] object-center',
     featuredNotes: ['Bergamot', 'Sichuan pepper', 'Vanilla'],
     notes: {
@@ -1128,7 +1128,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 200, sizeOz: '6.7 oz', sizeLabel: '200 ml / 6.7 oz', price: 99 },
     ],
     cardBg: '#E1EEF0',
-    imageUrl: '/src/assets/images/official_versace_eros_edp.png',
+    imageUrl: '/images/official_versace_eros_edp.png',
     imageFitClass: 'scale-[0.9] object-center',
     featuredNotes: ['Mint', 'Candied apple', 'Vanilla'],
     notes: {
@@ -1163,7 +1163,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 200, sizeOz: '6.8 oz', sizeLabel: '200 ml / 6.8 oz', price: 89 },
     ],
     cardBg: '#E3E7F0',
-    imageUrl: '/src/assets/images/official_versace_dylan_blue.png',
+    imageUrl: '/images/official_versace_dylan_blue.png',
     imageFitClass: 'scale-[0.92] object-center',
     featuredNotes: ['Bergamot', 'Incense', 'Ambroxan'],
     notes: {
@@ -1198,7 +1198,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 200, sizeOz: '6.8 oz', sizeLabel: '200 ml / 6.8 oz', price: 165 },
     ],
     cardBg: '#F2EADE',
-    imageUrl: '/src/assets/images/official_jpg_le_male_elixir.png',
+    imageUrl: '/images/official_jpg_le_male_elixir.png',
     imageFitClass: 'scale-[0.96] object-center',
     featuredNotes: ['Honey', 'Vanilla', 'Tobacco'],
     notes: {
@@ -1232,7 +1232,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 125, sizeOz: '4.2 oz', sizeLabel: '125 ml / 4.2 oz', price: 129 },
     ],
     cardBg: '#E1ECE9',
-    imageUrl: '/src/assets/images/official_jpg_le_beau_le_parfum.png',
+    imageUrl: '/images/official_jpg_le_beau_le_parfum.png',
     imageFitClass: 'scale-[0.96] object-center',
     featuredNotes: ['Coconut wood', 'Pineapple', 'Tonka bean'],
     notes: {
@@ -1263,7 +1263,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 82 }],
     cardBg: '#EAEAE9',
-    imageUrl: '/src/assets/images/official_azzaro_tmw_edp_intense.png',
+    imageUrl: '/images/official_azzaro_tmw_edp_intense.png',
     imageFitClass: 'scale-[0.94] object-center',
     featuredNotes: ['Toffee', 'Cardamom', 'Amberwood'],
     notes: {
@@ -1297,7 +1297,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 126 },
     ],
     cardBg: '#EFE7EA',
-    imageUrl: '/src/assets/images/official_valentino_uomo_bir_intense.png',
+    imageUrl: '/images/official_valentino_uomo_bir_intense.png',
     imageFitClass: 'scale-[0.9] object-center',
     featuredNotes: ['Vanilla', 'Lavender', 'Vetiver'],
     notes: {
@@ -1331,7 +1331,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 104 },
     ],
     cardBg: '#F3ECE0',
-    imageUrl: '/src/assets/images/official_rabanne_1m_elixir.jpg',
+    imageUrl: '/images/official_rabanne_1m_elixir.jpg',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Apple', 'Vanilla absolute', 'Tonka bean'],
     notes: {
@@ -1365,7 +1365,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 114 },
     ],
     cardBg: '#EAECEF',
-    imageUrl: '/src/assets/images/official_ysl_myslf_edp.png',
+    imageUrl: '/images/official_ysl_myslf_edp.png',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Bergamot', 'Orange blossom', 'Ambrofix'],
     notes: {
@@ -1396,7 +1396,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '90 ml / 3.04 oz',
     variants: [{ sizeMl: 90, sizeOz: '3.04 oz', sizeLabel: '90 ml / 3.04 oz', price: 89 }],
     cardBg: '#EFEBE6',
-    imageUrl: '/src/assets/images/official_spicebomb_extreme.jpg',
+    imageUrl: '/images/official_spicebomb_extreme.jpg',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Vanilla', 'Tobacco', 'Black pepper'],
     notes: {
@@ -1428,7 +1428,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 44 }],
     cardBg: '#F4ECE6',
-    imageUrl: '/src/assets/images/official_lattafa_eclaire.png',
+    imageUrl: '/images/official_lattafa_eclaire.png',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Caramel', 'Honey', 'Vanilla'],
     notes: {
@@ -1459,7 +1459,7 @@ export const FRAGRANCES: FragranceItem[] = [
     sizeLabel: '100 ml / 3.4 oz',
     variants: [{ sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 30 }],
     cardBg: '#F5EFE0',
-    imageUrl: '/src/assets/images/official_lattafa_yara_tous.png',
+    imageUrl: '/images/official_lattafa_yara_tous.png',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Mango', 'Coconut', 'Vanilla'],
     notes: {
@@ -1493,7 +1493,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 100, sizeOz: '3.4 oz', sizeLabel: '100 ml / 3.4 oz', price: 119 },
     ],
     cardBg: '#F3EEE1',
-    imageUrl: '/src/assets/images/official_burberry_goddess.png',
+    imageUrl: '/images/official_burberry_goddess.png',
     imageFitClass: 'scale-[0.94] object-center',
     featuredNotes: ['Vanilla trio', 'Lavender', 'Cacao'],
     notes: {
@@ -1528,7 +1528,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 80, sizeOz: '2.7 oz', sizeLabel: '80 ml / 2.7 oz', price: 122 },
     ],
     cardBg: '#F5E9ED',
-    imageUrl: '/src/assets/images/official_ch_good_girl_blush.png',
+    imageUrl: '/images/official_ch_good_girl_blush.png',
     imageFitClass: 'scale-[1.02] object-center',
     featuredNotes: ['Peony', 'Vanilla', 'Bergamot'],
     notes: {
@@ -1562,7 +1562,7 @@ export const FRAGRANCES: FragranceItem[] = [
       { sizeMl: 90, sizeOz: '3.0 oz', sizeLabel: '90 ml / 3.0 oz', price: 129 },
     ],
     cardBg: '#F4EAE8',
-    imageUrl: '/src/assets/images/official_prada_paradoxe.png',
+    imageUrl: '/images/official_prada_paradoxe.png',
     imageFitClass: 'scale-[0.9] object-center',
     featuredNotes: ['Neroli', 'Amber', 'White musk'],
     notes: {
@@ -1578,5 +1578,3 @@ export const FRAGRANCES: FragranceItem[] = [
     stock: 0,
   },
 ];
-
-
