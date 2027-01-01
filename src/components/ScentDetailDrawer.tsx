@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Plus, Search, Wind, X } from 'lucide-react';
+import { Check, Link2, Plus, Search, ShieldCheck, Star, Wind, X } from 'lucide-react';
 import {
   FLAT_SHIPPING_COST,
   FREE_SHIPPING_THRESHOLD,
@@ -7,15 +7,19 @@ import {
   type FragranceItem,
 } from '../data/catalog';
 import { getAtomizerProfile } from '../data/atomizers';
+import type { FragranceReview } from '../types';
 import { BottleArtwork } from './BottleArtwork';
 
 interface ScentDetailDrawerProps {
   item: FragranceItem | null;
   catalog: FragranceItem[];
+  reviews?: FragranceReview[];
   onClose: () => void;
   onAddToBag: (item: FragranceItem, sizeMl: number, pickedSampleIds?: string[]) => void;
   onBuyNow: (item: FragranceItem, sizeMl: number, pickedSampleIds?: string[]) => void;
   onCheckAtomizer: (item: FragranceItem) => void;
+  initialSizeMl?: number | null;
+  onCopyLink?: (item: FragranceItem) => void;
   suspended?: boolean;
 }
 
@@ -43,24 +47,32 @@ function StrengthScale({ label, value }: { label: string; value: number }) {
 export function ScentDetailDrawer({
   item,
   catalog,
+  reviews = [],
   onClose,
   onAddToBag,
   onBuyNow,
   onCheckAtomizer,
+  initialSizeMl = null,
+  onCopyLink,
   suspended = false,
 }: ScentDetailDrawerProps) {
   const [selectedSize, setSelectedSize] = useState<number>(item?.sizeMl ?? 100);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [pickerQuery, setPickerQuery] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
   const atomizer = useMemo(() => (item ? getAtomizerProfile(item) : null), [item]);
 
   useEffect(() => {
     if (item) {
-      setSelectedSize(item.sizeMl);
+      const matched = initialSizeMl
+        ? item.variants.find((v) => v.sizeMl === initialSizeMl)
+        : undefined;
+      setSelectedSize(matched ? matched.sizeMl : item.sizeMl);
       setPickedIds([]);
       setPickerQuery('');
+      setCopiedLink(false);
     }
-  }, [item]);
+  }, [item, initialSizeMl]);
 
   useEffect(() => {
     if (!item || suspended) return;
@@ -149,14 +161,40 @@ export function ScentDetailDrawer({
           <span className="text-[11px] font-medium tracking-[0.16em] text-[#C9AB7A] uppercase">
             {item.kicker}
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close fragrance details"
-            className="p-1.5 text-[#A69A8C] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
-          >
-            <X className="h-5 w-5" strokeWidth={1.5} />
-          </button>
+          <div className="flex items-center gap-2">
+            {onCopyLink && (
+              <button
+                type="button"
+                onClick={() => {
+                  onCopyLink(item);
+                  setCopiedLink(true);
+                  window.setTimeout(() => setCopiedLink(false), 1800);
+                }}
+                aria-label={`Copy direct link to ${item.fullName}`}
+                className="inline-flex items-center gap-1 border border-[#2C241D] px-2.5 py-1 text-[11px] text-[#A69A8C] transition-colors hover:border-[#C9AB7A] hover:text-[#F5EFE6]"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[#8EC99A]" strokeWidth={1.7} />
+                    <span className="text-[#8EC99A]">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    <span>Copy link</span>
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close fragrance details"
+              className="p-1.5 text-[#A69A8C] transition-colors hover:text-[#F5EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50"
+            >
+              <X className="h-5 w-5" strokeWidth={1.5} />
+            </button>
+          </div>
         </div>
 
         {/* Bottle showcase */}
@@ -224,6 +262,11 @@ export function ScentDetailDrawer({
 
           <p className="mt-4 text-sm leading-relaxed text-[#D4CBBF]">
             {item.description}
+          </p>
+
+          <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#C9AB7A]">
+            <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+            <span>100% Authentic Guaranteed</span>
           </p>
 
           {item.stock <= 0 ? (
@@ -415,6 +458,68 @@ export function ScentDetailDrawer({
           <p className="mt-4 text-xs text-[#A69A8C]">
             Best worn: <span className="text-[#F5EFE6]">{item.season}</span>
           </p>
+
+          {/* Public customer reviews */}
+          <div className="mt-7 border-t border-[#2A221B] pt-6">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="font-serif text-xl text-[#F5EFE6]">Customer Reviews</h3>
+              {reviews.length > 0 && (
+                <div className="inline-flex items-center gap-1.5 text-xs tabular-nums text-[#D4CBBF]">
+                  <Star className="h-3.5 w-3.5 fill-[#C9AB7A] text-[#C9AB7A]" />
+                  <span className="font-medium text-[#F5EFE6]">
+                    {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)}
+                  </span>
+                  <span className="text-[#8E8275]">
+                    ({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {reviews.length === 0 ? (
+              <p className="mt-3 text-xs text-[#8E8275]">
+                No reviews yet. Customers can rate this fragrance right after checkout.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {reviews.map((rev) => (
+                  <li
+                    key={rev.id}
+                    className="border border-[#2A221B] bg-[#191511] px-4 py-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="flex items-center gap-0.5"
+                          aria-label={`${rev.rating} out of 5 stars`}
+                        >
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`h-3 w-3 ${
+                                n <= rev.rating
+                                  ? 'fill-[#C9AB7A] text-[#C9AB7A]'
+                                  : 'text-[#3B3128]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="text-xs font-medium text-[#F5EFE6]">
+                          {rev.reviewerName}
+                        </span>
+                      </div>
+                      <span className="text-[10.5px] text-[#7D7266]">
+                        {new Date(rev.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#D4CBBF]">
+                      {rev.comment}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           {/* Actions */}
           <div className="mt-auto grid grid-cols-1 gap-3 pt-8 sm:grid-cols-2">

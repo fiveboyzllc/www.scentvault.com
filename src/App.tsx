@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FRAGRANCES,
   type FragranceItem,
@@ -22,11 +22,19 @@ import { Footer } from './components/Footer';
 import type {
   CartItem,
   CheckoutTarget,
+  FragranceReview,
   NavTab,
   OrderConfirmation,
   OwnerSourcingEntry,
   SortOption,
 } from './types';
+import {
+  getFragrancePath,
+  getFragranceSeo,
+  getStorefrontSeo,
+  parseFragranceSlugFromPath,
+  parseSizePreference,
+} from './lib/seo';
 
 const BAG_STORAGE_KEY = 'scent-vault-bag-v2';
 
@@ -72,28 +80,50 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppSectionView>('shop');
   const [selectedFamily, setSelectedFamily] = useState<'All scents' | ScentFamily>('All scents');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return Boolean(new URLSearchParams(window.location.search).get('q')?.trim());
+  });
+  const [searchQuery, setSearchQuery] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
+  });
 
   const [bag, setBag] = useState<CartItem[]>(loadInitialBag);
   const [bagOpen, setBagOpen] = useState(false);
-  const [activeScentId, setActiveScentId] = useState<string | null>(null);
+  const [activeScentId, setActiveScentId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const slug = parseFragranceSlugFromPath(window.location.pathname);
+    if (!slug) return null;
+    return FRAGRANCES.find((item) => item.id.toLowerCase() === slug)?.id ?? null;
+  });
+  const [initialScentSizeMl, setInitialScentSizeMl] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const slug = parseFragranceSlugFromPath(window.location.pathname);
+    if (!slug) return null;
+    const found = FRAGRANCES.find((item) => item.id.toLowerCase() === slug);
+    return found ? parseSizePreference(found, window.location.pathname, window.location.search) : null;
+  });
   const [atomizerScentId, setAtomizerScentId] = useState<string | null>(null);
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const isPoppingHistoryRef = useRef(false);
+  const isInitialRouteSyncRef = useRef(true);
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isOwnerRoute =
       window.location.pathname === '/owner' || window.location.hash === '#owner';
-    return !reduced && !isOwnerRoute;
+    const isFragranceRoute = Boolean(parseFragranceSlugFromPath(window.location.pathname));
+    return !reduced && !isOwnerRoute && !isFragranceRoute;
   });
   const [heroRevealed, setHeroRevealed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isOwnerRoute =
       window.location.pathname === '/owner' || window.location.hash === '#owner';
-    return reduced || isOwnerRoute;
+    const isFragranceRoute = Boolean(parseFragranceSlugFromPath(window.location.pathname));
+    return reduced || isOwnerRoute || isFragranceRoute;
   });
   const [ownerModalOpen, setOwnerModalOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -102,6 +132,7 @@ export default function App() {
   // Held strictly in React memory so refreshing re-locks owner stock editing & sourcing
   const [ownerToken, setOwnerToken] = useState<string | null>(null);
   const [ownerSourcing, setOwnerSourcing] = useState<Record<string, OwnerSourcingEntry>>({});
+  const [reviews, setReviews] = useState<FragranceReview[]>([]);
   const [updatingStockId, setUpdatingStockId] = useState<string | null>(null);
 
   const activeScent = useMemo(
@@ -128,6 +159,17 @@ export default function App() {
         // Fallback to bundled catalog if offline
       });
 
+    fetch('/api/reviews')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { reviews?: FragranceReview[] } | null) => {
+        if (!cancelled && Array.isArray(data?.reviews)) {
+          setReviews(data.reviews);
+        }
+      })
+      .catch(() => {
+        // Ignore offline review load failure
+      });
+
     return () => {
       cancelled = true;
     };
@@ -148,20 +190,119 @@ export default function App() {
   }, [toastMessage]);
 
   useEffect(() => {
-    const syncOwnerRoute = () => {
+    const syncRoute = () => {
       const wantsOwner =
         window.location.pathname === '/owner' || window.location.hash === '#owner';
       if (wantsOwner && !ownerToken) {
         setOwnerModalOpen(true);
       }
+      const slug = parseFragranceSlugFromPath(window.location.pathname);
+      const found = slug ? FRAGRANCES.find((item) => item.id.toLowerCase() === slug) ?? null : null;
+      isPoppingHistoryRef.current = true;
+      setActiveScentId(found ? found.id : null);
+      setInitialScentSizeMl(
+        found ? parseSizePreference(found, window.location.pathname, window.location.search) : null,
+      );
     };
-    window.addEventListener('popstate', syncOwnerRoute);
-    window.addEventListener('hashchange', syncOwnerRoute);
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
     return () => {
-      window.removeEventListener('popstate', syncOwnerRoute);
-      window.removeEventListener('hashchange', syncOwnerRoute);
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
     };
   }, [ownerToken]);
+
+  // Keep URL bar in sync so every fragrance has its own shareable & indexable URL
+  useEffect(() => {
+    if (isInitialRouteSyncRef.current) {
+      isInitialRouteSyncRef.current = false;
+      return;
+    }
+    if (isPoppingHistoryRef.current) {
+      isPoppingHistoryRef.current = false;
+      return;
+    }
+    const currentPath = window.location.pathname;
+    if (currentPath === '/owner') return;
+
+    if (activeScentId) {
+      const targetPath = getFragrancePath(activeScentId);
+      if (currentPath !== targetPath) {
+        setInitialScentSizeMl(null);
+        window.history.pushState(null, '', targetPath);
+      }
+    } else if (parseFragranceSlugFromPath(currentPath)) {
+      setInitialScentSizeMl(null);
+      window.history.pushState(null, '', '/');
+    }
+  }, [activeScentId]);
+
+  // Dynamically update document title, meta description, OpenGraph, canonical, and JSON-LD
+  useEffect(() => {
+    const origin = window.location.origin;
+    const productReviews = activeScent
+      ? reviews.filter((r) => r.productId === activeScent.id)
+      : [];
+    const reviewStats =
+      productReviews.length > 0
+        ? {
+            count: productReviews.length,
+            avg: productReviews.reduce((sum, r) => sum + r.rating, 0) / productReviews.length,
+          }
+        : undefined;
+    const seo = activeScent
+      ? getFragranceSeo(activeScent, origin, activeScent.stock, reviewStats)
+      : getStorefrontSeo(origin, catalog.length);
+
+    document.title = seo.title;
+
+    const upsertMeta = (selector: string, attrs: Record<string, string>) => {
+      let el = document.head.querySelector(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        document.head.appendChild(el);
+      }
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+    };
+
+    upsertMeta('meta[name="description"]', { name: 'description', content: seo.description });
+    upsertMeta('meta[name="keywords"]', { name: 'keywords', content: seo.keywords });
+    upsertMeta('meta[property="og:type"]', { property: 'og:type', content: seo.ogType });
+    upsertMeta('meta[property="og:title"]', { property: 'og:title', content: seo.title });
+    upsertMeta('meta[property="og:description"]', {
+      property: 'og:description',
+      content: seo.description,
+    });
+    upsertMeta('meta[property="og:url"]', { property: 'og:url', content: seo.canonicalUrl });
+    upsertMeta('meta[property="og:image"]', { property: 'og:image', content: seo.imageUrl });
+    upsertMeta('meta[name="twitter:title"]', { name: 'twitter:title', content: seo.title });
+    upsertMeta('meta[name="twitter:description"]', {
+      name: 'twitter:description',
+      content: seo.description,
+    });
+    upsertMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: seo.imageUrl });
+
+    let canonical = document.head.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', seo.canonicalUrl);
+
+    if (seo.jsonLd.length > 0) {
+      let script = document.getElementById('cr-jsonld');
+      if (!script) {
+        script = document.createElement('script');
+        script.id = 'cr-jsonld';
+        script.setAttribute('type', 'application/ld+json');
+        document.head.appendChild(script);
+      }
+      script.textContent = JSON.stringify(seo.jsonLd.length === 1 ? seo.jsonLd[0] : seo.jsonLd);
+    }
+  }, [activeScent, catalog.length, reviews]);
 
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
@@ -648,8 +789,17 @@ export default function App() {
       <ScentDetailDrawer
         item={activeScent}
         catalog={catalog}
+        reviews={activeScent ? reviews.filter((r) => r.productId === activeScent.id) : []}
+        initialSizeMl={initialScentSizeMl}
         suspended={Boolean(atomizerScent)}
         onClose={() => setActiveScentId(null)}
+        onCopyLink={(item) => {
+          const url = `${window.location.origin}${getFragrancePath(item.id)}`;
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(url).catch(() => {});
+          }
+          setToastMessage(`Copied link for ${item.name}`);
+        }}
         onAddToBag={(item, sizeMl, pickedSampleIds) => {
           addToBag(item, sizeMl, pickedSampleIds);
           setActiveScentId(null);
@@ -689,6 +839,7 @@ export default function App() {
         target={checkoutTarget}
         onClose={() => setCheckoutTarget(null)}
         onOrderConfirmed={handleOrderConfirmed}
+        onReviewPosted={(rev) => setReviews((prev) => [rev, ...prev])}
       />
 
       <OwnerStockModal

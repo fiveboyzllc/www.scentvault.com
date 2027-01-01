@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Minus, Plus, Trash2, X } from 'lucide-react';
+import { Minus, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
   FLAT_SHIPPING_COST,
   FREE_SHIPPING_THRESHOLD,
@@ -131,6 +131,10 @@ export function CartDrawer({
               >
                 Browse fragrances
               </button>
+              <p className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#C9AB7A]">
+                <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+                <span>100% Authentic Guaranteed</span>
+              </p>
             </div>
           ) : (
             <ul className="divide-y divide-[#2A221B]">
@@ -244,7 +248,11 @@ export function CartDrawer({
             >
               Checkout · ${total}
             </button>
-            <p className="mt-2.5 text-center text-[11px] text-[#8E8275]">
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-medium text-[#C9AB7A]">
+              <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+              <span>100% Authentic Guaranteed</span>
+            </p>
+            <p className="mt-2 text-center text-[11px] text-[#8E8275]">
               Next: Verify email or phone, then choose Card, PayPal, Venmo, or Apple Cash.
             </p>
           </div>

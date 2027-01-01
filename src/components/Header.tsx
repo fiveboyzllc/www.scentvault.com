@@ -44,6 +44,9 @@ export function Header({
         <span className="font-semibold text-[#C9AB7A]">$100+</span>
         <span className="mx-2 text-[#5D4F3E]">·</span>
         <span>$5.99 standard shipping</span>
+        <span className="mx-2 text-[#5D4F3E]">·</span>
+        <span>Order 3 times and get a </span>
+        <span className="font-semibold text-[#C9AB7A]">free 1 ml sample</span>
       </div>
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-5 sm:gap-8 sm:px-10">
         {/* Zone 1: Brand logo & wordmark */}

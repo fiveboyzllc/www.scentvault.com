@@ -133,7 +133,26 @@ export function Footer({
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col justify-between gap-2 border-t border-[#241D17] pt-6 text-xs text-[#807468] sm:flex-row">
+        <div className="mt-12 border-t border-[#241D17] pt-8">
+          <p className="text-xs font-medium tracking-[0.14em] text-[#C9AB7A] uppercase">
+            Return Policy
+          </p>
+          <p className="mt-2.5 max-w-3xl text-xs leading-relaxed text-[#A69A8C]">
+            We stand behind every fragrance we ship. Returns are accepted within{' '}
+            <span className="font-medium text-[#EDE6DB]">5 days of delivery</span> for eligible
+            items in unused, original condition. To initiate a return or ask about an order, please
+            email{' '}
+            <a
+              href="mailto:beckhamleague5@gmail.com?subject=Return%20Request%20%E2%80%94%20Cologne%20Row"
+              className="border-b border-[#C9AB7A]/60 text-[#EDE6DB] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A]"
+            >
+              beckhamleague5@gmail.com
+            </a>{' '}
+            with your order number and brief details, and we will guide you through the next steps.
+          </p>
+        </div>
+
+        <div className="mt-8 flex flex-col justify-between gap-2 border-t border-[#241D17] pt-6 text-xs text-[#807468] sm:flex-row">
           <span onClick={handleCopyrightClick} className="select-none">
             © 2026 Cologne Row. All rights reserved.
           </span>

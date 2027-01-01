@@ -14,7 +14,8 @@ import {
   FREE_SHIPPING_THRESHOLD,
   SELLER_PAYOUT,
 } from '../data/catalog';
-import type { CheckoutTarget, OrderConfirmation } from '../types';
+import type { CheckoutTarget, FragranceReview, OrderConfirmation } from '../types';
+import { PostPurchaseReviewList } from './PostPurchaseReviewList';
 
 interface CheckoutModalProps {
   target: CheckoutTarget | null;
@@ -24,6 +25,7 @@ interface CheckoutModalProps {
     mode: 'bag' | 'single',
     stockUpdates?: Record<string, number>,
   ) => void;
+  onReviewPosted?: (review: FragranceReview) => void;
 }
 
 type Step = 'contact' | 'code' | 'payment' | 'confirmed';
@@ -47,6 +49,7 @@ export function CheckoutModal({
   target,
   onClose,
   onOrderConfirmed,
+  onReviewPosted,
 }: CheckoutModalProps) {
   const [step, setStep] = useState<Step>('contact');
   const [channel, setChannel] = useState<Channel>('email');
@@ -66,7 +69,12 @@ export function CheckoutModal({
   const [venmoHandle, setVenmoHandle] = useState('');
   const [appleCashNote, setAppleCashNote] = useState('');
   const [shippingName, setShippingName] = useState('');
-  const [shippingAddress, setShippingAddress] = useState('');
+  const [shippingStreet, setShippingStreet] = useState('');
+  const [shippingApt, setShippingApt] = useState('');
+  const [shippingCity, setShippingCity] = useState('');
+  const [shippingState, setShippingState] = useState('');
+  const [shippingZip, setShippingZip] = useState('');
+  const [shippingCountry, setShippingCountry] = useState('United States');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -224,11 +232,17 @@ export function CheckoutModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           verificationToken,
+          buyerContact: contact,
           items: target.items,
           payment: paymentPayload,
           shipping: {
             name: shippingName,
-            address: shippingAddress,
+            street: shippingStreet,
+            apt: shippingApt,
+            city: shippingCity,
+            state: shippingState,
+            zip: shippingZip,
+            country: shippingCountry,
           },
         }),
       });
@@ -652,29 +666,102 @@ export function CheckoutModal({
                   </div>
                 )}
 
-                {/* Optional delivery details */}
-                <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                {/* Required shipping details */}
+                <div className="space-y-3 border-t border-[#2A221B] pt-4">
+                  <p className="text-[11px] font-medium tracking-[0.12em] text-[#C9AB7A] uppercase">
+                    Shipping Address
+                  </p>
                   <div>
                     <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                      Full name (optional)
+                      Full name
                     </label>
                     <input
                       type="text"
+                      required
                       value={shippingName}
                       onChange={(e) => setShippingName(e.target.value)}
-                      placeholder="For shipping or pickup"
+                      placeholder="First and last name"
                       className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
                     />
                   </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                        Street address
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={shippingStreet}
+                        onChange={(e) => setShippingStreet(e.target.value)}
+                        placeholder="123 Main St"
+                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                        Apt / Suite (opt.)
+                      </label>
+                      <input
+                        type="text"
+                        value={shippingApt}
+                        onChange={(e) => setShippingApt(e.target.value)}
+                        placeholder="Apt 4B"
+                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                        City
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={shippingCity}
+                        onChange={(e) => setShippingCity(e.target.value)}
+                        placeholder="City"
+                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                        State
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={shippingState}
+                        onChange={(e) => setShippingState(e.target.value)}
+                        placeholder="TX"
+                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                        ZIP code
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={shippingZip}
+                        onChange={(e) => setShippingZip(e.target.value)}
+                        placeholder="78701"
+                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                      Delivery address (optional)
+                      Country
                     </label>
                     <input
                       type="text"
-                      value={shippingAddress}
-                      onChange={(e) => setShippingAddress(e.target.value)}
-                      placeholder="Street, city, zip"
+                      required
+                      value={shippingCountry}
+                      onChange={(e) => setShippingCountry(e.target.value)}
+                      placeholder="United States"
                       className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
                     />
                   </div>
@@ -731,7 +818,52 @@ export function CheckoutModal({
                       </span>
                     </div>
                   )}
+                  {confirmedOrder.shippingAddress && (
+                    <div className="flex justify-between gap-4">
+                      <span className="text-[#A69A8C]">Ship to</span>
+                      <span className="text-right text-[#F5EFE6]">
+                        {confirmedOrder.shippingAddress}
+                      </span>
+                    </div>
+                  )}
                 </div>
+
+                {confirmedOrder.emailSent === false && (
+                  <div className="border border-[#4E3F2E] bg-[#191511] p-3.5 text-xs text-[#D4CBBF]">
+                    <p className="leading-relaxed">
+                      Your order is saved with Cologne Row. Tap below if you’d like to also email your order summary straight to <span className="text-[#F5EFE6]">beckhamleague5@gmail.com</span>.
+                    </p>
+                    <a
+                      href={`mailto:beckhamleague5@gmail.com?subject=${encodeURIComponent(`New Order ${confirmedOrder.orderId} — $${confirmedOrder.total}`)}&body=${encodeURIComponent(
+                        [
+                          `Order ID: ${confirmedOrder.orderId}`,
+                          '',
+                          'Items:',
+                          ...confirmedOrder.items.map((item) => {
+                            const line = `- ${item.house} ${item.name} (${item.sizeLabel}, ${item.sizeMl} ml) x${item.quantity} — $${item.lineTotal}`;
+                            return item.pickedSampleNames?.length
+                              ? `${line}\n  Included samples: ${item.name} + ${item.pickedSampleNames.join(' + ')}`
+                              : line;
+                          }),
+                          '',
+                          `Total: $${confirmedOrder.total} (Shipping: ${confirmedOrder.shipping === 0 ? 'Free' : `$${confirmedOrder.shipping.toFixed(2)}`})`,
+                          `Payment: ${confirmedOrder.paymentSummary}`,
+                          `Contact: ${contact || confirmedOrder.maskedContact}`,
+                          `Ship to: ${confirmedOrder.shippingName || ''} — ${confirmedOrder.shippingAddress || ''}`,
+                        ].join('\n'),
+                      )}`}
+                      className="mt-2.5 inline-flex items-center gap-1.5 border border-[#C9AB7A] px-3 py-1.5 text-[11px] font-medium text-[#C9AB7A] transition-colors hover:bg-[#C9AB7A] hover:text-[#120F0C]"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      <span>Email order details</span>
+                    </a>
+                  </div>
+                )}
+
+                <PostPurchaseReviewList
+                  order={confirmedOrder}
+                  onReviewPosted={onReviewPosted}
+                />
 
                 <button
                   type="button"

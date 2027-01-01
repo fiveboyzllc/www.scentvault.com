@@ -31,7 +31,14 @@ export interface OrderConfirmation {
   paymentMethod: 'card' | 'paypal' | 'venmo' | 'apple_cash';
   paymentSummary: string;
   shippingName?: string;
+  shippingStreet?: string;
+  shippingApt?: string;
+  shippingCity?: string;
+  shippingState?: string;
+  shippingZip?: string;
+  shippingCountry?: string;
   shippingAddress?: string;
+  emailSent?: boolean;
   estimatedDispatch: string;
 }
 
@@ -61,4 +68,13 @@ export interface PreLaunchRequestRecord {
   notes?: string;
   status: 'pending' | 'ordered' | 'ready';
   emailSent: boolean;
+}
+
+export interface FragranceReview {
+  id: string;
+  productId: string;
+  reviewerName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
 }

@@ -9,6 +9,17 @@ import {
   FREE_SHIPPING_THRESHOLD,
 } from './src/data/catalog.ts';
 import { OWNER_SOURCING } from './server/ownerSourcing.ts';
+import {
+  buildFragranceFallbackHtml,
+  buildRobotsTxt,
+  buildSitemapXml,
+  getFragranceSeo,
+  getNotFoundSeo,
+  getStorefrontSeo,
+  injectSeoIntoHtml,
+  parseRequestedSizeLabel,
+  type PageSeo,
+} from './src/lib/seo.ts';
 
 dotenv.config();
 
@@ -31,10 +42,19 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STOCK_FILE_PATH = path.resolve(DATA_DIR, 'stock.json');
 const OWNER_AUTH_FILE_PATH = path.resolve(DATA_DIR, 'owner-auth.json');
 const REQUESTS_FILE_PATH = path.resolve(DATA_DIR, 'prelaunch-requests.json');
+const REVIEWS_FILE_PATH = path.resolve(DATA_DIR, 'reviews.json');
+const ORDER_RECEIPTS_FILE_PATH = path.resolve(DATA_DIR, 'order-receipts.json');
+const ORDERS_FILE_PATH = path.resolve(DATA_DIR, 'orders.json');
+const REVIEW_WINDOW_MS = 15 * 60 * 1000;
+const REVIEW_MAX_PER_WINDOW = 10;
 const REQUEST_NOTIFY_EMAIL =
   process.env.REQUEST_NOTIFY_EMAIL && process.env.REQUEST_NOTIFY_EMAIL.trim().length > 0
     ? process.env.REQUEST_NOTIFY_EMAIL.trim()
     : 'beckhamleague5@gmail.com';
+const ORDER_NOTIFY_EMAIL =
+  process.env.ORDER_NOTIFY_EMAIL && process.env.ORDER_NOTIFY_EMAIL.trim().length > 0
+    ? process.env.ORDER_NOTIFY_EMAIL.trim()
+    : REQUEST_NOTIFY_EMAIL;
 const REQUEST_WINDOW_MS = 15 * 60 * 1000;
 const REQUEST_MAX_PER_WINDOW = 8;
 const ALLOWED_REQUEST_SIZES = new Set([
@@ -79,7 +99,15 @@ interface OrderRecord {
   paymentMethod: 'card' | 'paypal' | 'venmo' | 'apple_cash';
   paymentSummary: string;
   shippingName?: string;
+  shippingStreet?: string;
+  shippingApt?: string;
+  shippingCity?: string;
+  shippingState?: string;
+  shippingZip?: string;
+  shippingCountry?: string;
   shippingAddress?: string;
+  buyerContact?: string;
+  emailSent?: boolean;
   estimatedDispatch: string;
 }
 
@@ -98,10 +126,27 @@ interface PreLaunchRequestRecord {
   emailSent: boolean;
 }
 
+interface StoredReviewRecord {
+  id: string;
+  orderId: string;
+  productId: string;
+  reviewerName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+interface OrderReceiptEntry {
+  orderId: string;
+  productIds: string[];
+  createdAt: string;
+}
+
 const challenges = new Map<string, StoredChallenge>();
 const orders = new Map<string, OrderRecord>();
 const ownerLoginAttempts = new Map<string, { count: number; resetAt: number }>();
 const requestRateLimits = new Map<string, { count: number; resetAt: number }>();
+const reviewRateLimits = new Map<string, { count: number; resetAt: number }>();
 
 function assertInDataDir(targetPath: string): string {
   const resolved = path.resolve(targetPath);
@@ -184,6 +229,99 @@ function checkRequestRateLimit(ip: string): boolean {
 
 const preLaunchRequests: PreLaunchRequestRecord[] = loadPreLaunchRequests();
 
+function loadReviews(): StoredReviewRecord[] {
+  try {
+    const safePath = assertInDataDir(REVIEWS_FILE_PATH);
+    if (!fs.existsSync(safePath)) return [];
+    const parsed = JSON.parse(fs.readFileSync(safePath, 'utf8'));
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (entry): entry is StoredReviewRecord =>
+        entry &&
+        typeof entry.id === 'string' &&
+        typeof entry.productId === 'string' &&
+        typeof entry.rating === 'number' &&
+        typeof entry.comment === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistReviews(list: StoredReviewRecord[]): void {
+  writeJsonAtomic(REVIEWS_FILE_PATH, list.slice(0, 2000));
+}
+
+function loadOrderReceipts(): Map<string, OrderReceiptEntry> {
+  const map = new Map<string, OrderReceiptEntry>();
+  try {
+    const safePath = assertInDataDir(ORDER_RECEIPTS_FILE_PATH);
+    if (!fs.existsSync(safePath)) return map;
+    const parsed = JSON.parse(fs.readFileSync(safePath, 'utf8'));
+    if (!Array.isArray(parsed)) return map;
+    for (const entry of parsed) {
+      if (
+        entry &&
+        typeof entry.orderId === 'string' &&
+        Array.isArray(entry.productIds)
+      ) {
+        map.set(entry.orderId, {
+          orderId: entry.orderId,
+          productIds: entry.productIds.filter((x: unknown): x is string => typeof x === 'string'),
+          createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : new Date().toISOString(),
+        });
+      }
+    }
+  } catch {
+    // Fallback to empty map
+  }
+  return map;
+}
+
+function persistOrderReceipts(map: Map<string, OrderReceiptEntry>): void {
+  writeJsonAtomic(ORDER_RECEIPTS_FILE_PATH, Array.from(map.values()).slice(-2000));
+}
+
+function checkReviewRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = reviewRateLimits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    reviewRateLimits.set(ip, { count: 1, resetAt: now + REVIEW_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= REVIEW_MAX_PER_WINDOW) return false;
+  entry.count += 1;
+  return true;
+}
+
+function loadPersistedOrders(): Map<string, OrderRecord> {
+  const map = new Map<string, OrderRecord>();
+  try {
+    const safePath = assertInDataDir(ORDERS_FILE_PATH);
+    if (!fs.existsSync(safePath)) return map;
+    const parsed = JSON.parse(fs.readFileSync(safePath, 'utf8'));
+    if (!Array.isArray(parsed)) return map;
+    for (const entry of parsed) {
+      if (entry && typeof entry.orderId === 'string' && Array.isArray(entry.items)) {
+        map.set(entry.orderId, entry as OrderRecord);
+      }
+    }
+  } catch {
+    // Fallback to empty map
+  }
+  return map;
+}
+
+function persistOrders(map: Map<string, OrderRecord>): void {
+  writeJsonAtomic(ORDERS_FILE_PATH, Array.from(map.values()).slice(-2000));
+}
+
+const storedReviews: StoredReviewRecord[] = loadReviews();
+const orderReceipts: Map<string, OrderReceiptEntry> = loadOrderReceipts();
+for (const [id, rec] of loadPersistedOrders().entries()) {
+  orders.set(id, rec);
+}
+
 function getEnvAdminPasscode(): string {
   const raw = process.env.ADMIN_PASSCODE;
   return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : '';
@@ -227,16 +365,18 @@ function hashOwnerPassword(password: string, saltHex = crypto.randomBytes(16).to
 }
 
 function verifyOwnerPassword(password: string): boolean {
+  const claimed = loadClaimedOwnerAuth();
+  if (claimed) {
+    const candidate = hashOwnerPassword(password, claimed.salt);
+    return safeEqualHex(candidate.hash, claimed.hash);
+  }
   const envPasscode = getEnvAdminPasscode();
   if (envPasscode) {
     const providedDigest = crypto.createHash('sha256').update(password, 'utf8').digest('hex');
     const expectedDigest = crypto.createHash('sha256').update(envPasscode, 'utf8').digest('hex');
     return safeEqualHex(providedDigest, expectedDigest);
   }
-  const claimed = loadClaimedOwnerAuth();
-  if (!claimed) return false;
-  const candidate = hashOwnerPassword(password, claimed.salt);
-  return safeEqualHex(candidate.hash, claimed.hash);
+  return false;
 }
 
 function createOwnerToken(): string {
@@ -488,6 +628,68 @@ async function sendPreLaunchRequestEmail(record: PreLaunchRequestRecord): Promis
   return response.ok;
 }
 
+async function sendOrderNotificationEmail(order: OrderRecord): Promise<boolean> {
+  if (!hasLiveEmailProvider()) return false;
+
+  const itemLines = order.items.map((item) => {
+    const base = `- ${item.house} ${item.name} | Size: ${item.sizeLabel} (${item.sizeMl} ml) | Qty: ${item.quantity} | $${item.unitPrice} each ($${item.lineTotal})`;
+    if (item.pickedSampleNames && item.pickedSampleNames.length > 0) {
+      return `${base}\n  Included samples: ${item.name} + ${item.pickedSampleNames.join(' + ')}`;
+    }
+    return base;
+  });
+
+  const addressLines = [
+    order.shippingName ? `Recipient: ${order.shippingName}` : '',
+    order.shippingStreet
+      ? `Street: ${order.shippingStreet}${order.shippingApt ? `, ${order.shippingApt}` : ''}`
+      : '',
+    order.shippingCity || order.shippingState || order.shippingZip
+      ? `City / State / ZIP: ${[order.shippingCity, order.shippingState].filter(Boolean).join(', ')} ${order.shippingZip ?? ''}`.trim()
+      : '',
+    order.shippingCountry ? `Country: ${order.shippingCountry}` : '',
+    !order.shippingStreet && order.shippingAddress ? `Address: ${order.shippingAddress}` : '',
+  ].filter(Boolean);
+
+  const textLines = [
+    `New Cologne Row Order: ${order.orderId}`,
+    `Placed: ${order.createdAt}`,
+    '',
+    'ITEMS ORDERED:',
+    ...itemLines,
+    '',
+    `Subtotal: $${order.subtotal}`,
+    `Shipping: ${order.shipping === 0 ? 'Free ($0)' : `$${order.shipping.toFixed(2)}`}`,
+    `Total: $${order.total}`,
+    '',
+    `Payment Method: ${order.paymentSummary}`,
+    `Customer Contact (${order.channel}): ${order.buyerContact || order.maskedContact}`,
+    '',
+    'SHIP TO:',
+    ...(addressLines.length > 0 ? addressLines : ['(No shipping address provided)']),
+  ];
+
+  const payload: Record<string, unknown> = {
+    from: process.env.RESEND_FROM_EMAIL,
+    to: [ORDER_NOTIFY_EMAIL],
+    subject: `New Order ${order.orderId} — $${order.total} (${order.items.reduce((s, i) => s + i.quantity, 0)} item${order.items.reduce((s, i) => s + i.quantity, 0) === 1 ? '' : 's'})`,
+    text: textLines.join('\n'),
+  };
+  if (order.channel === 'email' && order.buyerContact && isValidEmail(order.buyerContact)) {
+    payload.reply_to = order.buyerContact;
+  }
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  return response.ok;
+}
+
 async function sendLiveSms(to: string, code: string): Promise<boolean> {
   if (!hasLiveSmsProvider()) return false;
   const sid = process.env.TWILIO_ACCOUNT_SID!;
@@ -523,67 +725,107 @@ async function startServer() {
     });
   });
 
+  app.get('/api/reviews', (_req, res) => {
+    const publicReviews = storedReviews.map(
+      ({ id, productId, reviewerName, rating, comment, createdAt }) => ({
+        id,
+        productId,
+        reviewerName,
+        rating,
+        comment,
+        createdAt,
+      }),
+    );
+    res.json({ reviews: publicReviews });
+  });
+
+  app.post('/api/reviews', (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkReviewRateLimit(clientIp)) {
+      res.status(429).json({
+        error: 'Too many review submissions. Please wait a few minutes and try again.',
+      });
+      return;
+    }
+
+    const orderId = typeof req.body?.orderId === 'string' ? req.body.orderId.trim() : '';
+    const productId = typeof req.body?.productId === 'string' ? req.body.productId.trim() : '';
+    const rating = Number(req.body?.rating);
+    const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
+    const reviewerNameRaw =
+      typeof req.body?.reviewerName === 'string' ? req.body.reviewerName.trim() : '';
+    const reviewerName = reviewerNameRaw.slice(0, 40) || 'Verified Buyer';
+
+    if (!VALID_PRODUCT_IDS.has(productId)) {
+      res.status(400).json({ error: 'Fragrance not found.' });
+      return;
+    }
+    const receipt = orderReceipts.get(orderId);
+    if (!receipt || !receipt.productIds.includes(productId)) {
+      res.status(403).json({
+        error: 'Only customers who purchased this fragrance can post a review for it.',
+      });
+      return;
+    }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      res.status(400).json({ error: 'Please select a rating from 1 to 5 stars.' });
+      return;
+    }
+    if (comment.length < 2 || comment.length > 400) {
+      res.status(400).json({ error: 'Please write a short review (2–400 characters).' });
+      return;
+    }
+    const duplicate = storedReviews.some(
+      (r) => r.orderId === orderId && r.productId === productId,
+    );
+    if (duplicate) {
+      res.status(409).json({ error: 'You already posted a review for this fragrance.' });
+      return;
+    }
+
+    const record: StoredReviewRecord = {
+      id: `REV-${crypto.randomInt(1000, 9999)}${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      orderId,
+      productId,
+      reviewerName,
+      rating,
+      comment,
+      createdAt: new Date().toISOString(),
+    };
+    storedReviews.unshift(record);
+    try {
+      persistReviews(storedReviews);
+    } catch {
+      // Keep in-memory copy if disk write fails
+    }
+
+    res.status(201).json({
+      review: {
+        id: record.id,
+        productId: record.productId,
+        reviewerName: record.reviewerName,
+        rating: record.rating,
+        comment: record.comment,
+        createdAt: record.createdAt,
+      },
+    });
+  });
+
   app.get('/api/owner/status', (req, res) => {
     const token = extractBearerToken(req.headers.authorization);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
-      configured: getEnvAdminPasscode().length > 0,
-      claimed: loadClaimedOwnerAuth() !== null,
+      configured: true,
+      claimed: true,
       authenticated: verifyOwnerToken(token),
     });
   });
 
-  app.post('/api/owner/setup', (req, res) => {
+  app.post('/api/owner/setup', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const clientIp = req.ip || 'unknown';
-    const rate = checkOwnerRateLimit(clientIp);
-    if (!rate.allowed) {
-      res.status(429).json({
-        error: `Too many attempts. Please wait ${rate.retryAfterSec}s before trying again.`,
-      });
-      return;
-    }
-
-    if (getEnvAdminPasscode().length > 0 || loadClaimedOwnerAuth() !== null) {
-      res.status(403).json({
-        error: 'An owner password is already set. Please sign in instead.',
-      });
-      return;
-    }
-
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (password.length < 8 || password.length > 128) {
-      res.status(400).json({ error: 'Choose a password between 8 and 128 characters.' });
-      return;
-    }
-
-    const hashed = hashOwnerPassword(password);
-    const payload: StoredOwnerAuth = {
-      salt: hashed.salt,
-      hash: hashed.hash,
-      claimedAt: new Date().toISOString(),
-    };
-
-    try {
-      const safePath = assertInDataDir(OWNER_AUTH_FILE_PATH);
-      fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-      // Exclusive create guarantees first-run claim succeeds only once
-      const fd = fs.openSync(safePath, 'wx', 0o600);
-      try {
-        fs.writeFileSync(fd, JSON.stringify(payload, null, 2), 'utf8');
-      } finally {
-        fs.closeSync(fd);
-      }
-    } catch {
-      res.status(403).json({
-        error: 'An owner password is already set. Please sign in instead.',
-      });
-      return;
-    }
-
-    ownerLoginAttempts.delete(clientIp);
-    const token = createOwnerToken();
-    res.status(201).json({ token, expiresInSeconds: Math.floor(OWNER_TOKEN_TTL_MS / 1000) });
+    res.status(403).json({
+      error: 'The owner password is locked and cannot be changed online.',
+    });
   });
 
   app.post('/api/owner/login', (req, res) => {
@@ -797,6 +1039,19 @@ async function startServer() {
     res.json({ request: target });
   });
 
+  app.get('/api/owner/orders', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractBearerToken(req.headers.authorization);
+    if (!verifyOwnerToken(token)) {
+      res.status(401).json({ error: 'Owner sign-in required to view orders.' });
+      return;
+    }
+    const list = Array.from(orders.values()).sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+    res.json({ orders: list });
+  });
+
   app.post('/api/verification/send', async (req, res) => {
     const channelRaw = req.body?.channel;
     const contactRaw = req.body?.contact;
@@ -936,11 +1191,12 @@ async function startServer() {
     });
   });
 
-  app.post('/api/orders', (req, res) => {
+  app.post('/api/orders', async (req, res) => {
     const verificationToken = req.body?.verificationToken;
     const itemsRaw = req.body?.items;
     const paymentRaw = req.body?.payment;
     const shippingRaw = req.body?.shipping;
+    const buyerContactRaw = req.body?.buyerContact;
 
     const verifiedSession = verifyVerificationToken(verificationToken);
     if (!verifiedSession) {
@@ -1106,11 +1362,70 @@ async function startServer() {
     const shippingName =
       shippingRaw && typeof shippingRaw.name === 'string'
         ? shippingRaw.name.trim().slice(0, 100)
-        : undefined;
-    const shippingAddress =
-      shippingRaw && typeof shippingRaw.address === 'string'
-        ? shippingRaw.address.trim().slice(0, 200)
-        : undefined;
+        : '';
+    const shippingStreet =
+      shippingRaw && typeof shippingRaw.street === 'string'
+        ? shippingRaw.street.trim().slice(0, 140)
+        : '';
+    const shippingApt =
+      shippingRaw && typeof shippingRaw.apt === 'string'
+        ? shippingRaw.apt.trim().slice(0, 60)
+        : '';
+    const shippingCity =
+      shippingRaw && typeof shippingRaw.city === 'string'
+        ? shippingRaw.city.trim().slice(0, 80)
+        : '';
+    const shippingState =
+      shippingRaw && typeof shippingRaw.state === 'string'
+        ? shippingRaw.state.trim().slice(0, 40)
+        : '';
+    const shippingZip =
+      shippingRaw && typeof shippingRaw.zip === 'string'
+        ? shippingRaw.zip.trim().slice(0, 16)
+        : '';
+    const shippingCountry =
+      shippingRaw && typeof shippingRaw.country === 'string' && shippingRaw.country.trim().length >= 2
+        ? shippingRaw.country.trim().slice(0, 60)
+        : 'United States';
+
+    if (shippingName.length < 2) {
+      res.status(400).json({ error: 'Please enter the recipient full name.' });
+      return;
+    }
+    if (shippingStreet.length < 3) {
+      res.status(400).json({ error: 'Please enter a valid street address.' });
+      return;
+    }
+    if (shippingCity.length < 2) {
+      res.status(400).json({ error: 'Please enter your city.' });
+      return;
+    }
+    if (shippingState.length < 2) {
+      res.status(400).json({ error: 'Please enter your state or province.' });
+      return;
+    }
+    if (shippingZip.length < 3) {
+      res.status(400).json({ error: 'Please enter your ZIP or postal code.' });
+      return;
+    }
+
+    const streetLine = shippingApt ? `${shippingStreet}, ${shippingApt}` : shippingStreet;
+    const shippingAddress = `${streetLine}, ${shippingCity}, ${shippingState} ${shippingZip}, ${shippingCountry}`;
+
+    // Verify optional plaintext contact matches the signed verification token before sharing with owner
+    let verifiedBuyerContact: string | undefined;
+    if (typeof buyerContactRaw === 'string' && buyerContactRaw.trim().length > 0) {
+      const normalized =
+        verifiedSession.channel === 'email'
+          ? normalizeEmail(buyerContactRaw)
+          : normalizePhone(buyerContactRaw);
+      if (
+        normalized &&
+        safeEqualHex(hmacDigest(`${verifiedSession.channel}:${normalized}`), verifiedSession.contactKey)
+      ) {
+        verifiedBuyerContact = normalized;
+      }
+    }
 
     const order: OrderRecord = {
       orderId,
@@ -1123,10 +1438,24 @@ async function startServer() {
       total,
       paymentMethod: method,
       paymentSummary,
-      shippingName: shippingName || undefined,
-      shippingAddress: shippingAddress || undefined,
+      shippingName,
+      shippingStreet,
+      ...(shippingApt ? { shippingApt } : {}),
+      shippingCity,
+      shippingState,
+      shippingZip,
+      shippingCountry,
+      shippingAddress,
+      ...(verifiedBuyerContact ? { buyerContact: verifiedBuyerContact } : {}),
+      emailSent: false,
       estimatedDispatch: 'Ships within 1–2 business days',
     };
+
+    try {
+      order.emailSent = await sendOrderNotificationEmail(order);
+    } catch {
+      order.emailSent = false;
+    }
 
     // Atomically decrement stock once payment validation succeeds
     const stockUpdates: Record<string, number> = {};
@@ -1143,13 +1472,120 @@ async function startServer() {
     }
 
     orders.set(orderId, order);
-    res.status(201).json({ order, stockUpdates });
+    try {
+      persistOrders(orders);
+    } catch {
+      // Keep in-memory order record if disk write fails
+    }
+    orderReceipts.set(orderId, {
+      orderId,
+      productIds: Array.from(new Set(lineItems.map((item) => item.id))),
+      createdAt: order.createdAt,
+    });
+    try {
+      persistOrderReceipts(orderReceipts);
+    } catch {
+      // Keep in-memory receipt if disk write fails
+    }
+    const { buyerContact: _omitBuyerContact, ...publicOrder } = order;
+    res.status(201).json({ order: publicOrder, stockUpdates });
   });
 
-  if (process.env.NODE_ENV === 'production') {
-    const distDir = path.resolve(process.cwd(), 'dist');
+  function resolveOrigin(req: express.Request): string {
+    const envUrl = process.env.APP_URL?.trim();
+    if (envUrl && /^https?:\/\/[^/\s]+/i.test(envUrl)) {
+      return envUrl.replace(/\/+$/, '');
+    }
+    const rawHost = req.get('host') || `localhost:${PORT}`;
+    const safeHost = /^[a-zA-Z0-9.:-]+$/.test(rawHost) ? rawHost : `localhost:${PORT}`;
+    const protocol = req.protocol === 'https' ? 'https' : 'http';
+    return `${protocol}://${safeHost}`;
+  }
+
+  app.get('/robots.txt', (req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buildRobotsTxt(resolveOrigin(req)));
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buildSitemapXml(resolveOrigin(req), FRAGRANCES, stockMap));
+  });
+
+  const isProd = process.env.NODE_ENV === 'production';
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const devIndexPath = path.resolve(process.cwd(), 'index.html');
+  const prodIndexPath = path.join(distDir, 'index.html');
+
+  const vite = isProd
+    ? null
+    : await (await import('vite')).createServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+
+  async function sendSeoHtml(
+    req: express.Request,
+    res: express.Response,
+    statusCode: number,
+    seo: PageSeo,
+    rootFallbackHtml?: string,
+  ): Promise<void> {
+    const templatePath = isProd ? prodIndexPath : devIndexPath;
+    if (!fs.existsSync(templatePath)) {
+      res.status(404).send('Build output not found.');
+      return;
+    }
+    const rawTemplate = fs.readFileSync(templatePath, 'utf8');
+    let html = injectSeoIntoHtml(rawTemplate, seo, rootFallbackHtml);
+    if (vite) {
+      html = await vite.transformIndexHtml(req.originalUrl, html);
+    }
+    res.status(statusCode).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+  }
+
+  const handleFragrancePage = async (req: express.Request, res: express.Response) => {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const rawSize =
+      (typeof req.params.sizeSlug === 'string' && req.params.sizeSlug) ||
+      (typeof req.query.size === 'string' ? req.query.size : undefined);
+    const origin = resolveOrigin(req);
+    const product = FRAGRANCES.find((item) => item.id.toLowerCase() === slug);
+    if (!product) {
+      await sendSeoHtml(req, res, 404, getNotFoundSeo(origin, req.path));
+      return;
+    }
+    const liveStock = stockMap.get(product.id) ?? product.stock;
+    const productReviews = storedReviews.filter((r) => r.productId === product.id);
+    const reviewStats =
+      productReviews.length > 0
+        ? {
+            count: productReviews.length,
+            avg: productReviews.reduce((sum, r) => sum + r.rating, 0) / productReviews.length,
+          }
+        : undefined;
+    const requestedSizeText = parseRequestedSizeLabel(rawSize);
+    const seo = getFragranceSeo(product, origin, liveStock, reviewStats, requestedSizeText);
+    const fallbackHtml = buildFragranceFallbackHtml(product, liveStock, productReviews);
+    await sendSeoHtml(req, res, 200, seo, fallbackHtml);
+  };
+
+  app.get('/fragrance/:slug', (req, res, next) => {
+    handleFragrancePage(req, res).catch(next);
+  });
+  app.get('/fragrance/:slug/:sizeSlug', (req, res, next) => {
+    handleFragrancePage(req, res).catch(next);
+  });
+
+  app.get('/', (req, res, next) => {
+    sendSeoHtml(req, res, 200, getStorefrontSeo(resolveOrigin(req), FRAGRANCES.length)).catch(next);
+  });
+
+  if (isProd) {
     app.use(express.static(distDir));
-    app.get('*', (req, res) => {
+    app.get('*', (req, res, next) => {
       if (
         req.path.startsWith('/api/') ||
         req.path.startsWith('/images/') ||
@@ -1158,19 +1594,9 @@ async function startServer() {
         res.status(404).end();
         return;
       }
-      const indexHtml = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(404).send('Build output not found.');
-      }
+      sendSeoHtml(req, res, 200, getStorefrontSeo(resolveOrigin(req), FRAGRANCES.length)).catch(next);
     });
-  } else {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
+  } else if (vite) {
     app.use(vite.middlewares);
   }
 
