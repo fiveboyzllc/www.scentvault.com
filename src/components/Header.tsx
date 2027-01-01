@@ -1,7 +1,7 @@
 import { Search, ShoppingBag } from 'lucide-react';
 import type { NavTab } from '../types';
 
-export type AppSectionView = 'shop' | 'build' | 'layer' | 'climate';
+export type AppSectionView = 'shop' | 'build' | 'layer' | 'climate' | 'request';
 
 interface HeaderProps {
   activeTab: NavTab;
@@ -10,6 +10,7 @@ interface HeaderProps {
   onBuildClick: () => void;
   onLayerClick: () => void;
   onClimateClick: () => void;
+  onRequestClick: () => void;
   searchOpen: boolean;
   onToggleSearch: () => void;
   bagCount: number;
@@ -23,6 +24,7 @@ export function Header({
   onBuildClick,
   onLayerClick,
   onClimateClick,
+  onRequestClick,
   searchOpen,
   onToggleSearch,
   bagCount,
@@ -127,6 +129,20 @@ export function Header({
           >
             Climate
             {activeView === 'climate' && (
+              <span className="absolute right-0 -bottom-[2px] left-0 h-[1.5px] bg-[#C9AB7A]" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onRequestClick}
+            className={`relative shrink-0 whitespace-nowrap py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9AB7A]/50 ${
+              activeView === 'request'
+                ? 'font-medium text-[#F5EFE6]'
+                : 'font-normal text-[#D8BC8E] hover:text-[#F5EFE6]'
+            }`}
+          >
+            Request
+            {activeView === 'request' && (
               <span className="absolute right-0 -bottom-[2px] left-0 h-[1.5px] bg-[#C9AB7A]" />
             )}
           </button>

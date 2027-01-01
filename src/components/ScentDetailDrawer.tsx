@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Wind, X } from 'lucide-react';
-import { LOW_STOCK_THRESHOLD, type FragranceItem } from '../data/catalog';
+import { Check, Plus, Search, Wind, X } from 'lucide-react';
+import {
+  FLAT_SHIPPING_COST,
+  FREE_SHIPPING_THRESHOLD,
+  LOW_STOCK_THRESHOLD,
+  type FragranceItem,
+} from '../data/catalog';
 import { getAtomizerProfile } from '../data/atomizers';
 import { BottleArtwork } from './BottleArtwork';
 
 interface ScentDetailDrawerProps {
   item: FragranceItem | null;
+  catalog: FragranceItem[];
   onClose: () => void;
-  onAddToBag: (item: FragranceItem, sizeMl: number) => void;
-  onBuyNow: (item: FragranceItem, sizeMl: number) => void;
+  onAddToBag: (item: FragranceItem, sizeMl: number, pickedSampleIds?: string[]) => void;
+  onBuyNow: (item: FragranceItem, sizeMl: number, pickedSampleIds?: string[]) => void;
   onCheckAtomizer: (item: FragranceItem) => void;
   suspended?: boolean;
 }
@@ -36,6 +42,7 @@ function StrengthScale({ label, value }: { label: string; value: number }) {
 
 export function ScentDetailDrawer({
   item,
+  catalog,
   onClose,
   onAddToBag,
   onBuyNow,
@@ -43,11 +50,15 @@ export function ScentDetailDrawer({
   suspended = false,
 }: ScentDetailDrawerProps) {
   const [selectedSize, setSelectedSize] = useState<number>(item?.sizeMl ?? 100);
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const [pickerQuery, setPickerQuery] = useState('');
   const atomizer = useMemo(() => (item ? getAtomizerProfile(item) : null), [item]);
 
   useEffect(() => {
     if (item) {
       setSelectedSize(item.sizeMl);
+      setPickedIds([]);
+      setPickerQuery('');
     }
   }, [item]);
 
@@ -60,10 +71,64 @@ export function ScentDetailDrawer({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [item, suspended, onClose]);
 
-  if (!item) return null;
+  const activeVariant = useMemo(() => {
+    if (!item) return null;
+    return item.variants.find((v) => v.sizeMl === selectedSize) ?? item.variants[0];
+  }, [item, selectedSize]);
 
-  const activeVariant =
-    item.variants.find((v) => v.sizeMl === selectedSize) ?? item.variants[0];
+  const extraNeeded = activeVariant?.packCount ? activeVariant.packCount - 1 : 0;
+
+  useEffect(() => {
+    if (pickedIds.length > extraNeeded) {
+      setPickedIds((prev) => prev.slice(0, extraNeeded));
+    }
+  }, [extraNeeded, pickedIds.length]);
+
+  const packCandidates = useMemo(() => {
+    if (!item || extraNeeded <= 0) return [];
+    const q = pickerQuery.trim().toLowerCase();
+    return catalog
+      .filter((c) => c.id !== item.id)
+      .filter((c) => {
+        if (!q) return true;
+        return `${c.house} ${c.name} ${c.family} ${c.featuredNotes.join(' ')}`
+          .toLowerCase()
+          .includes(q);
+      })
+      .sort((a, b) => {
+        const aInStock = a.stock > 0 ? 1 : 0;
+        const bInStock = b.stock > 0 ? 1 : 0;
+        if (aInStock !== bInStock) return bInStock - aInStock;
+        const aSample = a.variants.some((v) => v.packCount) ? 1 : 0;
+        const bSample = b.variants.some((v) => v.packCount) ? 1 : 0;
+        if (aSample !== bSample) return bSample - aSample;
+        return a.fullName.localeCompare(b.fullName);
+      });
+  }, [catalog, item, extraNeeded, pickerQuery]);
+
+  const inStockOtherCount = useMemo(() => {
+    if (!item) return 0;
+    return catalog.filter((c) => c.id !== item.id && c.stock > 0).length;
+  }, [catalog, item]);
+
+  if (!item || !activeVariant) return null;
+
+  const togglePicked = (candidateId: string) => {
+    setPickedIds((prev) => {
+      if (prev.includes(candidateId)) {
+        return prev.filter((id) => id !== candidateId);
+      }
+      if (prev.length >= extraNeeded) return prev;
+      return [...prev, candidateId];
+    });
+  };
+
+  const remainingPicks = Math.max(0, extraNeeded - pickedIds.length);
+  const priceWithShipping =
+    activeVariant.price >= FREE_SHIPPING_THRESHOLD
+      ? activeVariant.price
+      : Number((activeVariant.price + FLAT_SHIPPING_COST).toFixed(2));
+  const needsMorePicks = extraNeeded > 0 && remainingPicks > 0;
 
   return (
     <div
@@ -150,6 +215,11 @@ export function ScentDetailDrawer({
 
           <p className="mt-1 text-xs text-[#A69A8C]">
             {item.family} · {item.concentration} · {activeVariant.sizeLabel}
+            {activeVariant.price < FREE_SHIPPING_THRESHOLD && (
+              <span className="text-[#C9AB7A]">
+                {' '}· ${priceWithShipping.toFixed(2)} w/ shipping
+              </span>
+            )}
           </p>
 
           <p className="mt-4 text-sm leading-relaxed text-[#D4CBBF]">
@@ -166,11 +236,11 @@ export function ScentDetailDrawer({
             </p>
           ) : null}
 
-          {/* Always show bottle size, even when only one size is offered */}
+          {/* Always show bottle size / pack options */}
           <div className="mt-6">
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-xs font-medium tracking-[0.12em] text-[#A69A8C] uppercase">
-                Bottle Size
+                {item.variants.some((v) => v.packCount) ? 'Pack or Travel Size' : 'Bottle Size'}
               </p>
               {item.variants.length === 1 && (
                 <span className="text-[11px] text-[#8E8275]">
@@ -198,6 +268,109 @@ export function ScentDetailDrawer({
               })}
             </div>
           </div>
+
+          {/* Customizable 3- or 4-Sample Pack Builder */}
+          {extraNeeded > 0 && (
+            <div className="mt-5 border border-[#3B3025] bg-[#191511] p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-xs font-medium tracking-[0.12em] text-[#C9AB7A] uppercase">
+                  Build Your {activeVariant.packCount}-Sample Pack
+                </p>
+                <span className="text-[11px] tabular-nums text-[#A69A8C]">
+                  {pickedIds.length + 1}/{activeVariant.packCount} chosen
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-[#A69A8C]">
+                Includes <span className="text-[#F5EFE6]">{item.name}</span> + choose {extraNeeded} other 5 ml {extraNeeded === 1 ? 'sample' : 'samples'}.
+                {inStockOtherCount < extraNeeded && ' In-stock scents appear first; additional catalog scents are shown below.'}
+              </p>
+
+              {/* Selected slots */}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <span className="inline-flex items-center gap-1 border border-[#C9AB7A]/60 bg-[#C9AB7A]/15 px-2.5 py-1 text-[11px] text-[#F5EFE6]">
+                  <Check className="h-3 w-3 text-[#C9AB7A]" />
+                  <span>{item.name}</span>
+                </span>
+                {pickedIds.map((pid) => {
+                  const chosen = catalog.find((c) => c.id === pid);
+                  if (!chosen) return null;
+                  return (
+                    <button
+                      key={pid}
+                      type="button"
+                      onClick={() => togglePicked(pid)}
+                      className="inline-flex items-center gap-1 border border-[#C9AB7A]/60 bg-[#C9AB7A]/15 px-2.5 py-1 text-[11px] text-[#F5EFE6] transition-colors hover:border-[#FF6B6B]"
+                      title="Remove from pack"
+                    >
+                      <span>{chosen.name}</span>
+                      <X className="h-3 w-3 text-[#A69A8C]" />
+                    </button>
+                  );
+                })}
+                {Array.from({ length: remainingPicks }).map((_, idx) => (
+                  <span
+                    key={`empty-${idx}`}
+                    className="inline-flex items-center border border-dashed border-[#4A3D2E] px-2.5 py-1 text-[11px] text-[#8E8275]"
+                  >
+                    + Pick sample {pickedIds.length + idx + 2}
+                  </span>
+                ))}
+              </div>
+
+              {/* Search */}
+              <div className="relative mt-3">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8275]" />
+                <input
+                  type="text"
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  placeholder="Search other colognes to add..."
+                  className="w-full border border-[#3B3128] bg-[#120F0C] py-1.5 pr-3 pl-8 text-xs text-[#F5EFE6] placeholder-[#7D7266] focus:border-[#C9AB7A] focus:outline-none"
+                />
+              </div>
+
+              {/* Scrollable choices */}
+              <div className="mt-2.5 max-h-44 space-y-1 overflow-y-auto pr-1">
+                {packCandidates.slice(0, 40).map((cand) => {
+                  const isPicked = pickedIds.includes(cand.id);
+                  const disabled = !isPicked && pickedIds.length >= extraNeeded;
+                  return (
+                    <button
+                      key={cand.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => togglePicked(cand.id)}
+                      className={`flex w-full items-center justify-between gap-2 border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                        isPicked
+                          ? 'border-[#C9AB7A] bg-[#C9AB7A]/15 text-[#F5EFE6]'
+                          : 'border-[#2B231C] bg-[#14110E] text-[#D4CBBF] hover:border-[#C9AB7A]/60 disabled:cursor-not-allowed disabled:opacity-40'
+                      }`}
+                    >
+                      <div className="min-w-0 truncate">
+                        <span className="font-medium text-[#F5EFE6]">{cand.name}</span>
+                        <span className="ml-1.5 text-[10.5px] text-[#8E8275]">{cand.house}</span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {cand.stock > 0 && (
+                          <span className="text-[10px] font-medium text-[#8EC99A]">In stock</span>
+                        )}
+                        {isPicked ? (
+                          <Check className="h-3.5 w-3.5 text-[#C9AB7A]" />
+                        ) : (
+                          <Plus className="h-3.5 w-3.5 text-[#8E8275]" />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+                {packCandidates.length === 0 && (
+                  <p className="py-3 text-center text-[11px] text-[#8E8275]">
+                    No matching colognes found.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Fragrance notes pyramid */}
           <div className="mt-7 border-t border-[#2A221B] pt-6">
@@ -247,19 +420,31 @@ export function ScentDetailDrawer({
           <div className="mt-auto grid grid-cols-1 gap-3 pt-8 sm:grid-cols-2">
             <button
               type="button"
-              disabled={item.stock <= 0}
-              onClick={() => onAddToBag(item, activeVariant.sizeMl)}
+              disabled={item.stock <= 0 || needsMorePicks}
+              onClick={() =>
+                onAddToBag(item, activeVariant.sizeMl, extraNeeded > 0 ? pickedIds : undefined)
+              }
               className="border border-[#4A3D2E] px-5 py-3.5 text-sm font-medium text-[#F5EFE6] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {item.stock <= 0 ? 'Out of stock' : 'Add to bag'}
+              {item.stock <= 0
+                ? 'Out of stock'
+                : needsMorePicks
+                  ? `Pick ${remainingPicks} more`
+                  : 'Add to bag'}
             </button>
             <button
               type="button"
-              disabled={item.stock <= 0}
-              onClick={() => onBuyNow(item, activeVariant.sizeMl)}
+              disabled={item.stock <= 0 || needsMorePicks}
+              onClick={() =>
+                onBuyNow(item, activeVariant.sizeMl, extraNeeded > 0 ? pickedIds : undefined)
+              }
               className="bg-[#F5EFE6] px-5 py-3.5 text-sm font-medium text-[#120F0C] transition-colors hover:bg-[#C9AB7A] disabled:cursor-not-allowed disabled:bg-[#3A3129] disabled:text-[#8E8275]"
             >
-              {item.stock <= 0 ? 'Sold out' : `Buy now · $${activeVariant.price}`}
+              {item.stock <= 0
+                ? 'Sold out'
+                : needsMorePicks
+                  ? `Pick ${remainingPicks} more ${remainingPicks === 1 ? 'sample' : 'samples'}`
+                  : `Buy now · $${activeVariant.price}`}
             </button>
           </div>
 

@@ -112,10 +112,18 @@ export function CheckoutModal({
       if (!product) return null;
       const variant =
         product.variants.find((v) => v.sizeMl === entry.sizeMl) ?? product.variants[0];
+      const packKey = entry.pickedSampleIds?.length
+        ? [...entry.pickedSampleIds].sort().join(',')
+        : '';
+      const pickedSampleNames = entry.pickedSampleIds
+        ?.map((sid) => FRAGRANCES.find((f) => f.id === sid)?.name)
+        .filter((n): n is string => Boolean(n));
       return {
         product,
         sizeMl: variant.sizeMl,
         sizeLabel: variant.sizeLabel,
+        packKey,
+        pickedSampleNames,
         quantity: entry.quantity,
         unitPrice: variant.price,
         lineTotal: variant.price * entry.quantity,
@@ -743,8 +751,8 @@ export function CheckoutModal({
             </h4>
 
             <ul className="mt-5 divide-y divide-[#2A221B]">
-              {resolvedItems.map(({ product, sizeMl, sizeLabel, quantity, lineTotal }) => (
-                <li key={`${product.id}-${sizeMl}`} className="flex items-start justify-between gap-3 py-3 first:pt-0">
+              {resolvedItems.map(({ product, sizeMl, sizeLabel, packKey, pickedSampleNames, quantity, lineTotal }) => (
+                <li key={`${product.id}-${sizeMl}-${packKey}`} className="flex items-start justify-between gap-3 py-3 first:pt-0">
                   <div>
                     <p className="font-serif text-lg leading-tight text-[#F5EFE6]">
                       {product.name}
@@ -752,6 +760,11 @@ export function CheckoutModal({
                     <p className="text-xs text-[#A69A8C]">
                       {product.house} · {sizeLabel} × {quantity}
                     </p>
+                    {pickedSampleNames && pickedSampleNames.length > 0 && (
+                      <p className="mt-0.5 text-[11px] leading-snug text-[#D4CBBF]">
+                        Includes: {product.name} + {pickedSampleNames.join(' + ')}
+                      </p>
+                    )}
                   </div>
                   <span className="shrink-0 text-sm tabular-nums text-[#F5EFE6]">
                     ${lineTotal}

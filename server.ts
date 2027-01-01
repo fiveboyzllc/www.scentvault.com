@@ -30,6 +30,20 @@ const MAX_STOCK_QTY = 999;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STOCK_FILE_PATH = path.resolve(DATA_DIR, 'stock.json');
 const OWNER_AUTH_FILE_PATH = path.resolve(DATA_DIR, 'owner-auth.json');
+const REQUESTS_FILE_PATH = path.resolve(DATA_DIR, 'prelaunch-requests.json');
+const REQUEST_NOTIFY_EMAIL =
+  process.env.REQUEST_NOTIFY_EMAIL && process.env.REQUEST_NOTIFY_EMAIL.trim().length > 0
+    ? process.env.REQUEST_NOTIFY_EMAIL.trim()
+    : 'beckhamleague5@gmail.com';
+const REQUEST_WINDOW_MS = 15 * 60 * 1000;
+const REQUEST_MAX_PER_WINDOW = 8;
+const ALLOWED_REQUEST_SIZES = new Set([
+  'Full bottle (standard size)',
+  '3-Sample Pack (3×5 ml)',
+  '4-Sample Pack (4×5 ml)',
+  '10 ml Travel Spray',
+  'Not sure yet',
+]);
 
 const VALID_PRODUCT_IDS = new Set(FRAGRANCES.map((item) => item.id));
 
@@ -57,6 +71,7 @@ interface OrderRecord {
     quantity: number;
     unitPrice: number;
     lineTotal: number;
+    pickedSampleNames?: string[];
   }>;
   subtotal: number;
   shipping: number;
@@ -68,9 +83,25 @@ interface OrderRecord {
   estimatedDispatch: string;
 }
 
+interface PreLaunchRequestRecord {
+  requestId: string;
+  createdAt: string;
+  name: string;
+  contact: string;
+  contactType: 'email' | 'phone';
+  fragranceName: string;
+  catalogId?: string;
+  sizeOption: string;
+  quantity: number;
+  notes?: string;
+  status: 'pending' | 'ordered' | 'ready';
+  emailSent: boolean;
+}
+
 const challenges = new Map<string, StoredChallenge>();
 const orders = new Map<string, OrderRecord>();
 const ownerLoginAttempts = new Map<string, { count: number; resetAt: number }>();
+const requestRateLimits = new Map<string, { count: number; resetAt: number }>();
 
 function assertInDataDir(targetPath: string): string {
   const resolved = path.resolve(targetPath);
@@ -113,6 +144,45 @@ function persistStockMap(map: Map<string, number>): void {
   }
   writeJsonAtomic(STOCK_FILE_PATH, snapshot);
 }
+
+function loadPreLaunchRequests(): PreLaunchRequestRecord[] {
+  try {
+    const safePath = assertInDataDir(REQUESTS_FILE_PATH);
+    if (!fs.existsSync(safePath)) return [];
+    const parsed = JSON.parse(fs.readFileSync(safePath, 'utf8'));
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (entry): entry is PreLaunchRequestRecord =>
+        entry &&
+        typeof entry.requestId === 'string' &&
+        typeof entry.name === 'string' &&
+        typeof entry.contact === 'string' &&
+        typeof entry.fragranceName === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistPreLaunchRequests(list: PreLaunchRequestRecord[]): void {
+  writeJsonAtomic(REQUESTS_FILE_PATH, list.slice(0, 500));
+}
+
+function checkRequestRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = requestRateLimits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    requestRateLimits.set(ip, { count: 1, resetAt: now + REQUEST_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= REQUEST_MAX_PER_WINDOW) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+const preLaunchRequests: PreLaunchRequestRecord[] = loadPreLaunchRequests();
 
 function getEnvAdminPasscode(): string {
   const raw = process.env.ADMIN_PASSCODE;
@@ -383,6 +453,41 @@ async function sendLiveEmail(to: string, code: string): Promise<boolean> {
   return response.ok;
 }
 
+async function sendPreLaunchRequestEmail(record: PreLaunchRequestRecord): Promise<boolean> {
+  if (!hasLiveEmailProvider()) return false;
+  const lines = [
+    `New Cologne Row Pre-Launch Request (${record.requestId})`,
+    '',
+    `Fragrance: ${record.fragranceName}`,
+    `Size / Format: ${record.sizeOption}`,
+    `Quantity: ${record.quantity}`,
+    `Customer Name: ${record.name}`,
+    `Contact (${record.contactType}): ${record.contact}`,
+    record.notes ? `Notes: ${record.notes}` : '',
+    `Submitted: ${record.createdAt}`,
+  ].filter((line, idx) => line !== '' || idx === 1);
+
+  const payload: Record<string, unknown> = {
+    from: process.env.RESEND_FROM_EMAIL,
+    to: [REQUEST_NOTIFY_EMAIL],
+    subject: `Pre-Launch Request (${record.requestId}): ${record.fragranceName}`,
+    text: lines.join('\n'),
+  };
+  if (record.contactType === 'email') {
+    payload.reply_to = record.contact;
+  }
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  return response.ok;
+}
+
 async function sendLiveSms(to: string, code: string): Promise<boolean> {
   if (!hasLiveSmsProvider()) return false;
   const sid = process.env.TWILIO_ACCOUNT_SID!;
@@ -572,6 +677,126 @@ async function startServer() {
     res.json({ id, stock: nextStock });
   });
 
+  app.post('/api/requests', async (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRequestRateLimit(clientIp)) {
+      res.status(429).json({
+        error: 'Too many requests from this device. Please wait a few minutes and try again.',
+      });
+      return;
+    }
+
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const contact = typeof req.body?.contact === 'string' ? req.body.contact.trim() : '';
+    const fragranceName =
+      typeof req.body?.fragranceName === 'string' ? req.body.fragranceName.trim() : '';
+    const catalogIdRaw =
+      typeof req.body?.catalogId === 'string' ? req.body.catalogId.trim() : '';
+    const sizeOptionRaw =
+      typeof req.body?.sizeOption === 'string' ? req.body.sizeOption.trim() : '';
+    const quantity = Number(req.body?.quantity);
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim() : '';
+
+    if (name.length < 2 || name.length > 80) {
+      res.status(400).json({ error: 'Please enter your name.' });
+      return;
+    }
+    if (fragranceName.length < 2 || fragranceName.length > 140) {
+      res.status(400).json({ error: 'Please enter the fragrance you want.' });
+      return;
+    }
+    const emailCheck = isValidEmail(contact);
+    const phoneDigits = contact.replace(/\D/g, '');
+    const phoneCheck = phoneDigits.length >= 10 && phoneDigits.length <= 15;
+    if (!emailCheck && !phoneCheck) {
+      res.status(400).json({ error: 'Please enter a valid email address or phone number.' });
+      return;
+    }
+    const sizeOption = ALLOWED_REQUEST_SIZES.has(sizeOptionRaw)
+      ? sizeOptionRaw
+      : 'Full bottle (standard size)';
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+      res.status(400).json({ error: 'Quantity must be between 1 and 10.' });
+      return;
+    }
+    if (notes.length > 500) {
+      res.status(400).json({ error: 'Notes must be 500 characters or fewer.' });
+      return;
+    }
+
+    const requestId = `REQ-${crypto.randomInt(1000, 9999)}${crypto.randomBytes(1).toString('hex').toUpperCase()}`;
+    const record: PreLaunchRequestRecord = {
+      requestId,
+      createdAt: new Date().toISOString(),
+      name,
+      contact,
+      contactType: emailCheck ? 'email' : 'phone',
+      fragranceName,
+      ...(catalogIdRaw && VALID_PRODUCT_IDS.has(catalogIdRaw) ? { catalogId: catalogIdRaw } : {}),
+      sizeOption,
+      quantity,
+      ...(notes ? { notes } : {}),
+      status: 'pending',
+      emailSent: false,
+    };
+
+    try {
+      record.emailSent = await sendPreLaunchRequestEmail(record);
+    } catch {
+      record.emailSent = false;
+    }
+
+    preLaunchRequests.unshift(record);
+    try {
+      persistPreLaunchRequests(preLaunchRequests);
+    } catch {
+      // Keep in-memory copy if disk write fails
+    }
+
+    res.status(201).json({
+      ok: true,
+      requestId: record.requestId,
+      emailSent: record.emailSent,
+    });
+  });
+
+  app.get('/api/owner/requests', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractBearerToken(req.headers.authorization);
+    if (!verifyOwnerToken(token)) {
+      res.status(401).json({ error: 'Owner sign-in required to view pre-launch requests.' });
+      return;
+    }
+    res.json({ requests: preLaunchRequests });
+  });
+
+  app.patch('/api/owner/requests/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractBearerToken(req.headers.authorization);
+    if (!verifyOwnerToken(token)) {
+      res.status(401).json({ error: 'Owner sign-in required to update requests.' });
+      return;
+    }
+    const id = typeof req.params.id === 'string' ? req.params.id : '';
+    const status = req.body?.status;
+    if (status !== 'pending' && status !== 'ordered' && status !== 'ready') {
+      res.status(400).json({ error: 'Invalid request status.' });
+      return;
+    }
+    const target = preLaunchRequests.find((item) => item.requestId === id);
+    if (!target) {
+      res.status(404).json({ error: 'Request not found.' });
+      return;
+    }
+    target.status = status;
+    try {
+      persistPreLaunchRequests(preLaunchRequests);
+    } catch {
+      // Keep in-memory update
+    }
+    res.json({ request: target });
+  });
+
   app.post('/api/verification/send', async (req, res) => {
     const channelRaw = req.body?.channel;
     const contactRaw = req.body?.contact;
@@ -750,6 +975,32 @@ async function startServer() {
         return;
       }
       const variant = product.variants.find((v) => v.sizeMl === sizeMl) ?? product.variants[0];
+      let pickedSampleNames: string[] | undefined;
+      if (variant.packCount && variant.packCount > 1) {
+        const expected = variant.packCount - 1;
+        const rawPicks = rawItem.pickedSampleIds;
+        if (!Array.isArray(rawPicks) || rawPicks.length !== expected) {
+          res.status(400).json({
+            error: `Please pick ${expected} other samples for your ${product.name} ${variant.packCount}-pack.`,
+          });
+          return;
+        }
+        const resolvedNames: string[] = [];
+        for (const pid of rawPicks) {
+          const picked =
+            typeof pid === 'string' && pid !== product.id
+              ? FRAGRANCES.find((item) => item.id === pid)
+              : undefined;
+          if (!picked) {
+            res.status(400).json({
+              error: `One of the selected samples for ${product.name} is invalid.`,
+            });
+            return;
+          }
+          resolvedNames.push(picked.name);
+        }
+        pickedSampleNames = resolvedNames;
+      }
       lineItems.push({
         id: product.id,
         name: product.name,
@@ -759,6 +1010,7 @@ async function startServer() {
         quantity,
         unitPrice: variant.price,
         lineTotal: variant.price * quantity,
+        ...(pickedSampleNames ? { pickedSampleNames } : {}),
       });
     }
 

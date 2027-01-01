@@ -10,6 +10,7 @@ import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { BuildSection } from './components/BuildSection';
 import { LayeringLabSection } from './components/LayeringLabSection';
 import { ClimateSection } from './components/ClimateSection';
+import { PreLaunchRequestSection } from './components/PreLaunchRequestSection';
 import { CatalogSection } from './components/CatalogSection';
 import { ScentDetailDrawer } from './components/ScentDetailDrawer';
 import { AtomizerModal } from './components/AtomizerModal';
@@ -28,6 +29,10 @@ import type {
 
 const BAG_STORAGE_KEY = 'scent-vault-bag-v2';
 
+function getPackKey(ids?: string[]): string {
+  return ids && ids.length > 0 ? [...ids].sort().join(',') : '';
+}
+
 function loadInitialBag(): CartItem[] {
   try {
     const raw = window.localStorage.getItem(BAG_STORAGE_KEY);
@@ -35,15 +40,26 @@ function loadInitialBag(): CartItem[] {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     const validIds = new Set(FRAGRANCES.map((f) => f.id));
-    return parsed.filter(
-      (entry): entry is CartItem =>
-        entry &&
-        typeof entry.id === 'string' &&
-        validIds.has(entry.id) &&
-        typeof entry.sizeMl === 'number' &&
-        typeof entry.quantity === 'number' &&
-        entry.quantity > 0,
-    );
+    return parsed
+      .filter(
+        (entry): entry is CartItem =>
+          entry &&
+          typeof entry.id === 'string' &&
+          validIds.has(entry.id) &&
+          typeof entry.sizeMl === 'number' &&
+          typeof entry.quantity === 'number' &&
+          entry.quantity > 0,
+      )
+      .map((entry) =>
+        Array.isArray(entry.pickedSampleIds)
+          ? {
+              ...entry,
+              pickedSampleIds: entry.pickedSampleIds.filter(
+                (id): id is string => typeof id === 'string' && validIds.has(id),
+              ),
+            }
+          : entry,
+      );
   } catch {
     return [];
   }
@@ -247,6 +263,12 @@ export default function App() {
     scrollToTopInstant();
   };
 
+  const openRequestView = () => {
+    setActiveView('request');
+    setSearchOpen(false);
+    scrollToTopInstant();
+  };
+
   const handleSelectTab = (tab: NavTab) => {
     const wasAway = activeView !== 'shop';
     setActiveView('shop');
@@ -283,10 +305,23 @@ export default function App() {
     });
   };
 
-  const addToBag = (item: FragranceItem, sizeMl = item.sizeMl) => {
+  const addToBag = (
+    item: FragranceItem,
+    sizeMl = item.sizeMl,
+    pickedSampleIds?: string[],
+  ) => {
     const liveItem = catalog.find((f) => f.id === item.id) ?? item;
     if (liveItem.stock <= 0) {
       setToastMessage(`${liveItem.name} is currently out of stock`);
+      return;
+    }
+
+    const variant =
+      liveItem.variants.find((v) => v.sizeMl === sizeMl) ?? liveItem.variants[0];
+    const extraNeeded = variant?.packCount ? variant.packCount - 1 : 0;
+    if (extraNeeded > 0 && (!pickedSampleIds || pickedSampleIds.length !== extraNeeded)) {
+      setActiveScentId(liveItem.id);
+      setToastMessage(`Choose ${extraNeeded} more samples to build your ${liveItem.name} pack`);
       return;
     }
 
@@ -298,27 +333,44 @@ export default function App() {
       return;
     }
 
+    const cleanPicks = extraNeeded > 0 ? [...pickedSampleIds!].sort() : undefined;
+    const incomingKey = getPackKey(cleanPicks);
+
     setBag((prev) => {
-      const idx = prev.findIndex((entry) => entry.id === item.id && entry.sizeMl === sizeMl);
+      const idx = prev.findIndex(
+        (entry) =>
+          entry.id === item.id &&
+          entry.sizeMl === variant.sizeMl &&
+          getPackKey(entry.pickedSampleIds) === incomingKey,
+      );
       if (idx >= 0) {
         const updated = [...prev];
         updated[idx] = { ...updated[idx], quantity: updated[idx].quantity + 1 };
         return updated;
       }
-      return [...prev, { id: item.id, sizeMl, quantity: 1 }];
+      return [
+        ...prev,
+        cleanPicks
+          ? { id: item.id, sizeMl: variant.sizeMl, quantity: 1, pickedSampleIds: cleanPicks }
+          : { id: item.id, sizeMl: variant.sizeMl, quantity: 1 },
+      ];
     });
-    const variantLabel =
-      liveItem.variants.find((v) => v.sizeMl === sizeMl)?.sizeLabel ?? liveItem.sizeLabel;
-    setToastMessage(`Added ${liveItem.name} (${variantLabel}) to your bag`);
+    setToastMessage(`Added ${liveItem.name} (${variant.sizeLabel}) to your bag`);
   };
 
-  const updateQty = (id: string, sizeMl: number, delta: number) => {
+  const updateQty = (id: string, sizeMl: number, delta: number, packKey = '') => {
     const liveItem = catalog.find((f) => f.id === id);
     const maxStock = liveItem?.stock ?? 99;
     setBag((prev) =>
       prev
         .map((entry) => {
-          if (entry.id !== id || entry.sizeMl !== sizeMl) return entry;
+          if (
+            entry.id !== id ||
+            entry.sizeMl !== sizeMl ||
+            getPackKey(entry.pickedSampleIds) !== packKey
+          ) {
+            return entry;
+          }
           const next = delta > 0 ? Math.min(entry.quantity + delta, maxStock) : entry.quantity + delta;
           return { ...entry, quantity: next };
         })
@@ -326,23 +378,52 @@ export default function App() {
     );
   };
 
-  const removeItem = (id: string, sizeMl: number) => {
+  const removeItem = (id: string, sizeMl: number, packKey = '') => {
     setBag((prev) =>
-      prev.filter((entry) => !(entry.id === id && entry.sizeMl === sizeMl)),
+      prev.filter(
+        (entry) =>
+          !(
+            entry.id === id &&
+            entry.sizeMl === sizeMl &&
+            getPackKey(entry.pickedSampleIds) === packKey
+          ),
+      ),
     );
   };
 
-  const handleBuyNow = (item: FragranceItem, sizeMl = item.sizeMl) => {
+  const handleBuyNow = (
+    item: FragranceItem,
+    sizeMl = item.sizeMl,
+    pickedSampleIds?: string[],
+  ) => {
     const liveItem = catalog.find((f) => f.id === item.id) ?? item;
     if (liveItem.stock <= 0) {
       setToastMessage(`${liveItem.name} is currently out of stock`);
       return;
     }
+    const variant =
+      liveItem.variants.find((v) => v.sizeMl === sizeMl) ?? liveItem.variants[0];
+    const extraNeeded = variant?.packCount ? variant.packCount - 1 : 0;
+    if (extraNeeded > 0 && (!pickedSampleIds || pickedSampleIds.length !== extraNeeded)) {
+      setActiveScentId(liveItem.id);
+      setToastMessage(`Choose ${extraNeeded} more samples to build your ${liveItem.name} pack`);
+      return;
+    }
+
     setActiveScentId(null);
     setBagOpen(false);
     setCheckoutTarget({
       mode: 'single',
-      items: [{ id: item.id, sizeMl, quantity: 1 }],
+      items: [
+        extraNeeded > 0 && pickedSampleIds
+          ? {
+              id: item.id,
+              sizeMl: variant.sizeMl,
+              quantity: 1,
+              pickedSampleIds: [...pickedSampleIds].sort(),
+            }
+          : { id: item.id, sizeMl: variant.sizeMl, quantity: 1 },
+      ],
     });
   };
 
@@ -449,6 +530,7 @@ export default function App() {
         onBuildClick={openBuildView}
         onLayerClick={openLayerView}
         onClimateClick={openClimateView}
+        onRequestClick={openRequestView}
         searchOpen={searchOpen}
         onToggleSearch={handleToggleSearch}
         bagCount={bagCount}
@@ -474,6 +556,8 @@ export default function App() {
             onQuickAdd={(item) => addToBag(item, item.sizeMl)}
             onExplore={(item) => setActiveScentId(item.id)}
           />
+        ) : activeView === 'request' ? (
+          <PreLaunchRequestSection catalog={catalog} ownerToken={ownerToken} />
         ) : (
           <>
             <Hero onDiscoverClick={scrollToCatalog} onBuildClick={openBuildView} />
@@ -526,6 +610,7 @@ export default function App() {
         onBuildClick={openBuildView}
         onLayerClick={openLayerView}
         onClimateClick={openClimateView}
+        onRequestClick={openRequestView}
         onOpenCheckout={handleOpenBagCheckout}
         onCopyrightTripleClick={() => {
           if (!ownerToken) setOwnerModalOpen(true);
@@ -534,10 +619,11 @@ export default function App() {
 
       <ScentDetailDrawer
         item={activeScent}
+        catalog={catalog}
         suspended={Boolean(atomizerScent)}
         onClose={() => setActiveScentId(null)}
-        onAddToBag={(item, sizeMl) => {
-          addToBag(item, sizeMl);
+        onAddToBag={(item, sizeMl, pickedSampleIds) => {
+          addToBag(item, sizeMl, pickedSampleIds);
           setActiveScentId(null);
           setBagOpen(true);
         }}
@@ -549,6 +635,12 @@ export default function App() {
         item={atomizerScent}
         onClose={() => setAtomizerScentId(null)}
         onAddToBag={(item, sizeMl) => {
+          const v = item.variants.find((x) => x.sizeMl === sizeMl) ?? item.variants[0];
+          if (v?.packCount) {
+            setActiveScentId(item.id);
+            setToastMessage(`Choose ${v.packCount - 1} more samples to build your ${item.name} pack`);
+            return;
+          }
           addToBag(item, sizeMl);
           setActiveScentId(null);
           setBagOpen(true);

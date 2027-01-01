@@ -6,6 +6,7 @@ export interface CartItem {
   id: string;
   sizeMl: number;
   quantity: number;
+  pickedSampleIds?: string[];
 }
 
 export interface OrderConfirmation {
@@ -22,6 +23,7 @@ export interface OrderConfirmation {
     quantity: number;
     unitPrice: number;
     lineTotal: number;
+    pickedSampleNames?: string[];
   }>;
   subtotal: number;
   shipping: number;
@@ -44,4 +46,19 @@ export interface OwnerSourcingEntry {
   buyPrice: number;
   sizeLabel: string;
   note?: string;
+}
+
+export interface PreLaunchRequestRecord {
+  requestId: string;
+  createdAt: string;
+  name: string;
+  contact: string;
+  contactType: 'email' | 'phone';
+  fragranceName: string;
+  catalogId?: string;
+  sizeOption: string;
+  quantity: number;
+  notes?: string;
+  status: 'pending' | 'ordered' | 'ready';
+  emailSent: boolean;
 }

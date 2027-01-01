@@ -6,6 +6,7 @@ interface FooterProps {
   onBuildClick: () => void;
   onLayerClick: () => void;
   onClimateClick: () => void;
+  onRequestClick: () => void;
   onOpenCheckout: () => void;
   onCopyrightTripleClick?: () => void;
 }
@@ -15,6 +16,7 @@ export function Footer({
   onBuildClick,
   onLayerClick,
   onClimateClick,
+  onRequestClick,
   onOpenCheckout,
   onCopyrightTripleClick,
 }: FooterProps) {
@@ -101,6 +103,13 @@ export function Footer({
               className="w-fit text-left text-[#D8BC8E] transition-colors hover:text-[#F5EFE6]"
             >
               Climate check
+            </button>
+            <button
+              type="button"
+              onClick={onRequestClick}
+              className="w-fit text-left text-[#D8BC8E] transition-colors hover:text-[#F5EFE6]"
+            >
+              Request before launch
             </button>
           </div>
 

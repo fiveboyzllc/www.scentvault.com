@@ -14,8 +14,8 @@ interface CartDrawerProps {
   items: CartItem[];
   catalog: FragranceItem[];
   onClose: () => void;
-  onUpdateQty: (id: string, sizeMl: number, delta: number) => void;
-  onRemoveItem: (id: string, sizeMl: number) => void;
+  onUpdateQty: (id: string, sizeMl: number, delta: number, packKey?: string) => void;
+  onRemoveItem: (id: string, sizeMl: number, packKey?: string) => void;
   onCheckout: () => void;
 }
 
@@ -45,8 +45,16 @@ export function CartDrawer({
       if (!product) return null;
       const variant =
         product.variants.find((v) => v.sizeMl === entry.sizeMl) ?? product.variants[0];
+      const packKey = entry.pickedSampleIds?.length
+        ? [...entry.pickedSampleIds].sort().join(',')
+        : undefined;
+      const pickedSampleNames = entry.pickedSampleIds
+        ?.map((sid) => catalog.find((f) => f.id === sid)?.name)
+        .filter((n): n is string => Boolean(n));
       return {
         ...entry,
+        packKey,
+        pickedSampleNames,
         product,
         sizeLabel: variant.sizeLabel,
         unitPrice: variant.price,
@@ -126,8 +134,8 @@ export function CartDrawer({
             </div>
           ) : (
             <ul className="divide-y divide-[#2A221B]">
-              {resolved.map(({ product, sizeMl, sizeLabel, quantity, unitPrice, lineTotal }) => (
-                <li key={`${product.id}-${sizeMl}`} className="flex gap-4 py-5 first:pt-0">
+              {resolved.map(({ product, sizeMl, sizeLabel, packKey, pickedSampleNames, quantity, unitPrice, lineTotal }) => (
+                <li key={`${product.id}-${sizeMl}-${packKey ?? ''}`} className="flex gap-4 py-5 first:pt-0">
                   <div
                     className="h-24 w-20 shrink-0 overflow-hidden border border-[#2C241D]"
                     style={{ backgroundColor: product.cardBg }}
@@ -147,6 +155,11 @@ export function CartDrawer({
                         <p className="mt-0.5 text-xs text-[#A69A8C]">
                           {sizeLabel} · ${unitPrice} each
                         </p>
+                        {pickedSampleNames && pickedSampleNames.length > 0 && (
+                          <p className="mt-0.5 text-[11px] leading-snug text-[#D4CBBF]">
+                            Includes: {product.name} + {pickedSampleNames.join(' + ')}
+                          </p>
+                        )}
                         {product.stock > 0 && product.stock <= LOW_STOCK_THRESHOLD && (
                           <p className="mt-0.5 text-[10.5px] font-semibold text-[#FF6B6B]">
                             Low stock — buy soon! ({product.stock} left)
@@ -156,7 +169,7 @@ export function CartDrawer({
 
                       <button
                         type="button"
-                        onClick={() => onRemoveItem(product.id, sizeMl)}
+                        onClick={() => onRemoveItem(product.id, sizeMl, packKey)}
                         aria-label={`Remove ${product.name}`}
                         className="p-1 text-[#8A7E71] transition-colors hover:text-[#F5EFE6]"
                       >
@@ -168,7 +181,7 @@ export function CartDrawer({
                       <div className="inline-flex items-center border border-[#3B3128]">
                         <button
                           type="button"
-                          onClick={() => onUpdateQty(product.id, sizeMl, -1)}
+                          onClick={() => onUpdateQty(product.id, sizeMl, -1, packKey)}
                           aria-label="Decrease quantity"
                           className="p-1.5 text-[#A69A8C] hover:text-[#F5EFE6]"
                         >
@@ -180,7 +193,7 @@ export function CartDrawer({
                         <button
                           type="button"
                           disabled={quantity >= product.stock}
-                          onClick={() => onUpdateQty(product.id, sizeMl, 1)}
+                          onClick={() => onUpdateQty(product.id, sizeMl, 1, packKey)}
                           aria-label="Increase quantity"
                           className="p-1.5 text-[#A69A8C] hover:text-[#F5EFE6] disabled:cursor-not-allowed disabled:opacity-35"
                         >
