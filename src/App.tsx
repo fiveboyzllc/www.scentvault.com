@@ -6,6 +6,7 @@ import {
 } from './data/catalog';
 import { Header, type AppSectionView } from './components/Header';
 import { Hero } from './components/Hero';
+import { EntranceIntro } from './components/EntranceIntro';
 import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { BuildSection } from './components/BuildSection';
 import { LayeringLabSection } from './components/LayeringLabSection';
@@ -80,6 +81,20 @@ export default function App() {
   const [atomizerScentId, setAtomizerScentId] = useState<string | null>(null);
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showIntro, setShowIntro] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isOwnerRoute =
+      window.location.pathname === '/owner' || window.location.hash === '#owner';
+    return !reduced && !isOwnerRoute;
+  });
+  const [heroRevealed, setHeroRevealed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isOwnerRoute =
+      window.location.pathname === '/owner' || window.location.hash === '#owner';
+    return reduced || isOwnerRoute;
+  });
   const [ownerModalOpen, setOwnerModalOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.location.pathname === '/owner' || window.location.hash === '#owner';
@@ -523,6 +538,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0E0C0A] text-[#F5EFE6]">
+      {showIntro && (
+        <EntranceIntro
+          onRevealStart={() => setHeroRevealed(true)}
+          onComplete={() => {
+            setHeroRevealed(true);
+            setShowIntro(false);
+          }}
+        />
+      )}
       <Header
         activeTab={activeTab}
         activeView={activeView}
@@ -560,7 +584,11 @@ export default function App() {
           <PreLaunchRequestSection catalog={catalog} ownerToken={ownerToken} />
         ) : (
           <>
-            <Hero onDiscoverClick={scrollToCatalog} onBuildClick={openBuildView} />
+            <Hero
+              onDiscoverClick={scrollToCatalog}
+              onBuildClick={openBuildView}
+              revealReady={heroRevealed}
+            />
 
             {activeTab === 'discover' && !searchQuery.trim() && (
               <NewArrivalsSection

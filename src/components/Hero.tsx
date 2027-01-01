@@ -5,11 +5,12 @@ import { HERO_SLIDES } from '../data/catalog';
 interface HeroProps {
   onDiscoverClick: () => void;
   onBuildClick: () => void;
+  revealReady?: boolean;
 }
 
 const SLIDE_INTERVAL_MS = 6500;
 
-export function Hero({ onDiscoverClick, onBuildClick }: HeroProps) {
+export function Hero({ onDiscoverClick, onBuildClick, revealReady = true }: HeroProps) {
   const [motionEnabled, setMotionEnabled] = useState(() => {
     if (typeof window === 'undefined') return true;
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -107,7 +108,11 @@ export function Hero({ onDiscoverClick, onBuildClick }: HeroProps) {
 
       {/* Hero content */}
       <div className="mx-auto flex min-h-[540px] max-w-[1440px] flex-col justify-between px-5 py-12 sm:min-h-[600px] sm:px-10 sm:py-16 lg:min-h-[650px]">
-        <div className="my-auto max-w-xl pt-4 pb-8">
+        <div
+          className={`my-auto max-w-xl pt-4 pb-8 transition-opacity duration-700 ${
+            revealReady ? 'hero-reveal-up opacity-100' : 'opacity-0'
+          }`}
+        >
           <p className="text-[11px] font-medium tracking-[0.22em] text-[#D7BA8B] uppercase">
             Open the vault · Find your signature
           </p>

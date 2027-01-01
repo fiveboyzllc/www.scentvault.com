@@ -440,6 +440,107 @@
   will-change: transform, opacity;
 }
 
+@keyframes introCameraPush {
+  0% {
+    transform: scale(1.02);
+    filter: brightness(0.95) blur(0px);
+  }
+  42% {
+    /* Slow, deliberate approach looking straight at the Jean Paul bottle */
+    transform: scale(1.32);
+    filter: brightness(1.05) blur(0px);
+  }
+  72% {
+    /* Accelerates fast straight into the matte-black front glass */
+    transform: scale(12.5);
+    filter: brightness(0.22) blur(4px);
+  }
+  100% {
+    transform: scale(13.5);
+    filter: brightness(0) blur(6px);
+  }
+}
+
+@keyframes introBlackout {
+  0% {
+    opacity: 0;
+  }
+  52% {
+    opacity: 0.08;
+  }
+  70% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes introBackdropFade {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes introTitleFade {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  46% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(1.04);
+  }
+}
+
+.intro-camera-push {
+  transform-origin: 50% 42%;
+  animation: introCameraPush 3.5s cubic-bezier(0.55, 0.03, 0.72, 0.25) forwards;
+  will-change: transform, filter;
+}
+
+.intro-blackout {
+  animation: introBlackout 3.5s ease-in-out forwards;
+  will-change: opacity;
+}
+
+.intro-backdrop-fade {
+  animation: introBackdropFade 3.5s ease-out forwards;
+  will-change: opacity;
+}
+
+@keyframes heroRevealUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-reveal-up {
+  animation: heroRevealUp 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-drift,
   .ingredient-float-a,
@@ -463,7 +564,12 @@
   .climate-shiver,
   .climate-bob,
   .climate-tear,
-  .climate-shimmer {
+  .climate-shimmer,
+  .intro-camera-push,
+  .intro-blackout,
+  .intro-backdrop-fade,
+  .intro-title-fade,
+  .hero-reveal-up {
     animation: none !important;
   }
 }
