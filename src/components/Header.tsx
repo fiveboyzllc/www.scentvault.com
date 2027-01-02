@@ -1,7 +1,16 @@
 import { Search, ShoppingBag } from 'lucide-react';
+import { STORE_TEST_MODE } from '../data/catalog';
 import type { NavTab } from '../types';
 
-export type AppSectionView = 'shop' | 'build' | 'layer' | 'climate' | 'request';
+export type AppSectionView =
+  | 'shop'
+  | 'build'
+  | 'layer'
+  | 'climate'
+  | 'request'
+  | 'refund-policy'
+  | 'terms'
+  | 'privacy';
 
 interface HeaderProps {
   activeTab: NavTab;
@@ -40,10 +49,18 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 border-b border-[#2A221B] bg-[#0E0C0A]/92 backdrop-blur-md">
       <div className="border-b border-[#261F18] bg-[#18130E] px-4 py-1.5 text-center text-[11px] tracking-[0.06em] text-[#E6DDD0]">
+        {STORE_TEST_MODE && (
+          <>
+            <span className="font-semibold text-[#C9AB7A] uppercase">Test Mode</span>
+            <span className="mx-2 text-[#5D4F3E]">·</span>
+            <span>Ordering disabled until launch</span>
+            <span className="mx-2 text-[#5D4F3E]">·</span>
+          </>
+        )}
         <span>Free shipping on orders </span>
         <span className="font-semibold text-[#C9AB7A]">$100+</span>
         <span className="mx-2 text-[#5D4F3E]">·</span>
-        <span>$5.99 standard shipping</span>
+        <span>$6.00 standard shipping</span>
         <span className="mx-2 text-[#5D4F3E]">·</span>
         <span>Order 3 times and get a </span>
         <span className="font-semibold text-[#C9AB7A]">free 1 ml sample</span>

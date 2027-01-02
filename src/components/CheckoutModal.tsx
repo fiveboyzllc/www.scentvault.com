@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Check,
-  CreditCard,
   Mail,
   Smartphone,
   ShieldCheck,
@@ -13,6 +12,7 @@ import {
   FRAGRANCES,
   FREE_SHIPPING_THRESHOLD,
   SELLER_PAYOUT,
+  STORE_TEST_MODE,
 } from '../data/catalog';
 import type { CheckoutTarget, FragranceReview, OrderConfirmation } from '../types';
 import { PostPurchaseReviewList } from './PostPurchaseReviewList';
@@ -30,20 +30,7 @@ interface CheckoutModalProps {
 
 type Step = 'contact' | 'code' | 'payment' | 'confirmed';
 type Channel = 'email' | 'sms';
-type PaymentMethod = 'card' | 'paypal' | 'venmo' | 'apple_cash';
-
-function formatCardNumber(value: string): string {
-  const digits = value.replace(/\D/g, '').slice(0, 16);
-  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-}
-
-function formatExpiry(value: string): string {
-  const digits = value.replace(/\D/g, '').slice(0, 4);
-  if (digits.length >= 3) {
-    return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  }
-  return digits;
-}
+type PaymentMethod = 'stripe' | 'paypal' | 'venmo' | 'apple_cash';
 
 export function CheckoutModal({
   target,
@@ -60,11 +47,7 @@ export function CheckoutModal({
   const [code, setCode] = useState('');
   const [verificationToken, setVerificationToken] = useState<string | null>(null);
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
-  const [cardholder, setCardholder] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [expiry, setExpiry] = useState('');
-  const [cvc, setCvc] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('stripe');
   const [paypalHandle, setPaypalHandle] = useState('');
   const [venmoHandle, setVenmoHandle] = useState('');
   const [appleCashNote, setAppleCashNote] = useState('');
@@ -80,6 +63,25 @@ export function CheckoutModal({
   const [error, setError] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderConfirmation | null>(null);
+  const [stripeConfigured, setStripeConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!target) return;
+    let cancelled = false;
+    fetch('/api/stripe/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { configured?: boolean } | null) => {
+        if (!cancelled && typeof data?.configured === 'boolean') {
+          setStripeConfigured(data.configured);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setStripeConfigured(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [target]);
 
   useEffect(() => {
     if (target) {
@@ -89,9 +91,6 @@ export function CheckoutModal({
       setPreviewCode(null);
       setVerificationToken(null);
       setConfirmedOrder(null);
-      setCardNumber('');
-      setCvc('');
-      setExpiry('');
     }
   }, [target]);
 
@@ -131,6 +130,7 @@ export function CheckoutModal({
         sizeMl: variant.sizeMl,
         sizeLabel: variant.sizeLabel,
         packKey,
+        pickedSampleIds: entry.pickedSampleIds,
         pickedSampleNames,
         quantity: entry.quantity,
         unitPrice: variant.price,
@@ -207,8 +207,60 @@ export function CheckoutModal({
     }
   };
 
+  const handleStripeCheckout = async () => {
+    if (STORE_TEST_MODE) {
+      setError('Cologne Row is in Test Mode. Ordering and payments are disabled until launch.');
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      // Strictly send only product IDs, sizes, selected scent names, and quantities — never prices or shipping fees.
+      const itemsPayload = resolvedItems.map((entry) => ({
+        id: entry.product.id,
+        sizeMl: entry.sizeMl,
+        quantity: entry.quantity,
+        ...(entry.pickedSampleIds?.length ? { pickedSampleIds: entry.pickedSampleIds } : {}),
+        selectedScentNames: entry.pickedSampleNames?.length
+          ? [entry.product.name, ...entry.pickedSampleNames]
+          : [entry.product.name],
+      }));
+
+      const response = await fetch('/api/stripe/checkout-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: itemsPayload }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        url?: string;
+        error?: string;
+      };
+      if (!response.ok || typeof data.url !== 'string') {
+        setError(data.error ?? 'Could not start Stripe checkout.');
+        return;
+      }
+      if (!data.url.startsWith('https://checkout.stripe.com/')) {
+        setError('Invalid checkout redirect URL.');
+        return;
+      }
+      window.location.assign(data.url);
+    } catch {
+      setError('Network error while connecting to Stripe.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();
+    if (STORE_TEST_MODE) {
+      setError('Cologne Row is in Test Mode. Ordering and payments are disabled until launch.');
+      return;
+    }
+    if (paymentMethod === 'stripe') {
+      await handleStripeCheckout();
+      return;
+    }
     if (!verificationToken) {
       setError('Please verify your contact info first.');
       setStep('contact');
@@ -219,13 +271,22 @@ export function CheckoutModal({
     setLoading(true);
     try {
       const paymentPayload =
-        paymentMethod === 'card'
-          ? { method: 'card', cardholder, cardNumber, expiry, cvc }
-          : paymentMethod === 'paypal'
-            ? { method: 'paypal', handle: paypalHandle }
-            : paymentMethod === 'venmo'
-              ? { method: 'venmo', handle: venmoHandle }
-              : { method: 'apple_cash', note: appleCashNote };
+        paymentMethod === 'paypal'
+          ? { method: 'paypal', handle: paypalHandle }
+          : paymentMethod === 'venmo'
+            ? { method: 'venmo', handle: venmoHandle }
+            : { method: 'apple_cash', note: appleCashNote };
+
+      // Strictly send only product IDs, sizes, selected scent names, and quantities — never prices or shipping fees.
+      const itemsPayload = resolvedItems.map((entry) => ({
+        id: entry.product.id,
+        sizeMl: entry.sizeMl,
+        quantity: entry.quantity,
+        ...(entry.pickedSampleIds?.length ? { pickedSampleIds: entry.pickedSampleIds } : {}),
+        selectedScentNames: entry.pickedSampleNames?.length
+          ? [entry.product.name, ...entry.pickedSampleNames]
+          : [entry.product.name],
+      }));
 
       const response = await fetch('/api/orders', {
         method: 'POST',
@@ -233,7 +294,7 @@ export function CheckoutModal({
         body: JSON.stringify({
           verificationToken,
           buyerContact: contact,
-          items: target.items,
+          items: itemsPayload,
           payment: paymentPayload,
           shipping: {
             name: shippingName,
@@ -317,6 +378,13 @@ export function CheckoutModal({
         <div className="grid flex-1 grid-cols-1 overflow-y-auto md:grid-cols-12">
           {/* Left column: active checkout step */}
           <div className="p-6 sm:p-8 md:col-span-7">
+            {STORE_TEST_MODE && (
+              <div className="mb-5 border border-[#C9AB7A]/50 bg-[#1D1710] px-4 py-3 text-xs leading-relaxed text-[#E6DDD0]">
+                <span className="font-semibold text-[#C9AB7A] uppercase">Test Mode Active</span>
+                {' — '}You can preview checkout, but purchasing and payments are disabled until launch. No one can be charged or place an order.
+              </div>
+            )}
+
             {error && (
               <div
                 role="alert"
@@ -503,14 +571,14 @@ export function CheckoutModal({
                     Choose how to pay
                   </h3>
                   <p className="mt-1 text-xs text-[#A69A8C]">
-                    Card requires card details. PayPal, Venmo, and Apple Cash do not.
+                    Card payments redirect directly to Stripe Checkout. PayPal, Venmo, and Apple Cash never ask for card details.
                   </p>
                 </div>
 
                 {/* Payment selector */}
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[
-                    { id: 'card', label: 'Card' },
+                    { id: 'stripe', label: 'Stripe (Card)' },
                     { id: 'paypal', label: 'PayPal' },
                     { id: 'venmo', label: 'Venmo' },
                     { id: 'apple_cash', label: 'Apple Cash' },
@@ -536,74 +604,21 @@ export function CheckoutModal({
                   })}
                 </div>
 
-                {/* Card form */}
-                {paymentMethod === 'card' && (
-                  <div className="space-y-3.5 border border-[#2F261E] bg-[#1A1511] p-4">
+                {/* Stripe hosted checkout */}
+                {paymentMethod === 'stripe' && (
+                  <div className="space-y-2.5 border border-[#2F261E] bg-[#1A1511] p-4">
                     <div className="flex items-center gap-2 text-xs font-medium text-[#F5EFE6]">
-                      <CreditCard className="h-4 w-4 text-[#C9AB7A]" />
-                      <span>Debit or Credit Card</span>
+                      <ShieldCheck className="h-4 w-4 text-[#C9AB7A]" />
+                      <span>Secure Stripe Checkout</span>
                     </div>
-
-                    <div>
-                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                        Name on card
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={cardholder}
-                        onChange={(e) => setCardholder(e.target.value)}
-                        placeholder="Alex Rivera"
-                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2.5 text-sm text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                        Card number
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        required
-                        value={cardNumber}
-                        onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
-                        placeholder="1234 5678 9012 3456"
-                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2.5 font-mono text-sm tabular-nums text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                          Expiry (MM/YY)
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          required
-                          value={expiry}
-                          onChange={(e) => setExpiry(formatExpiry(e.target.value))}
-                          placeholder="08/29"
-                          className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2.5 font-mono text-sm tabular-nums text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                          CVC
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          required
-                          maxLength={4}
-                          value={cvc}
-                          onChange={(e) => setCvc(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                          placeholder="123"
-                          className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2.5 font-mono text-sm tabular-nums text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                        />
-                      </div>
-                    </div>
+                    <p className="text-xs leading-relaxed text-[#A69A8C]">
+                      Your browser sends only the product IDs, selected scent names, and quantities. Our server verifies prices, checks that sample bundles have at least 3 scents, and waives the $6.00 shipping fee automatically at $100+.
+                    </p>
+                    {stripeConfigured === false && (
+                      <p className="text-[11px] text-[#C9AB7A]">
+                        Stripe is ready to connect once <code className="font-mono">STRIPE_SECRET_KEY</code> is added on the server.
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -666,117 +681,125 @@ export function CheckoutModal({
                   </div>
                 )}
 
-                {/* Required shipping details */}
-                <div className="space-y-3 border-t border-[#2A221B] pt-4">
-                  <p className="text-[11px] font-medium tracking-[0.12em] text-[#C9AB7A] uppercase">
-                    Shipping Address
-                  </p>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                      Full name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={shippingName}
-                      onChange={(e) => setShippingName(e.target.value)}
-                      placeholder="First and last name"
-                      className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="sm:col-span-2">
+                {/* Required shipping details (Stripe collects shipping on its hosted page) */}
+                {paymentMethod !== 'stripe' && (
+                  <div className="space-y-3 border-t border-[#2A221B] pt-4">
+                    <p className="text-[11px] font-medium tracking-[0.12em] text-[#C9AB7A] uppercase">
+                      Shipping Address
+                    </p>
+                    <div>
                       <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                        Street address
+                        Full name
                       </label>
                       <input
                         type="text"
                         required
-                        value={shippingStreet}
-                        onChange={(e) => setShippingStreet(e.target.value)}
-                        placeholder="123 Main St"
+                        value={shippingName}
+                        onChange={(e) => setShippingName(e.target.value)}
+                        placeholder="First and last name"
                         className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
                       />
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                          Street address
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={shippingStreet}
+                          onChange={(e) => setShippingStreet(e.target.value)}
+                          placeholder="123 Main St"
+                          className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                          Apt / Suite (opt.)
+                        </label>
+                        <input
+                          type="text"
+                          value={shippingApt}
+                          onChange={(e) => setShippingApt(e.target.value)}
+                          placeholder="Apt 4B"
+                          className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      <div className="col-span-2 sm:col-span-1">
+                        <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                          City
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={shippingCity}
+                          onChange={(e) => setShippingCity(e.target.value)}
+                          placeholder="City"
+                          className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                          State
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={shippingState}
+                          onChange={(e) => setShippingState(e.target.value)}
+                          placeholder="TX"
+                          className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-[#A69A8C]">
+                          ZIP code
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={shippingZip}
+                          onChange={(e) => setShippingZip(e.target.value)}
+                          placeholder="78701"
+                          className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
+                        />
+                      </div>
                     </div>
                     <div>
                       <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                        Apt / Suite (opt.)
-                      </label>
-                      <input
-                        type="text"
-                        value={shippingApt}
-                        onChange={(e) => setShippingApt(e.target.value)}
-                        placeholder="Apt 4B"
-                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                        City
+                        Country
                       </label>
                       <input
                         type="text"
                         required
-                        value={shippingCity}
-                        onChange={(e) => setShippingCity(e.target.value)}
-                        placeholder="City"
-                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                        State
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={shippingState}
-                        onChange={(e) => setShippingState(e.target.value)}
-                        placeholder="TX"
-                        className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                        ZIP code
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={shippingZip}
-                        onChange={(e) => setShippingZip(e.target.value)}
-                        placeholder="78701"
+                        value={shippingCountry}
+                        onChange={(e) => setShippingCountry(e.target.value)}
+                        placeholder="United States"
                         className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
                       />
                     </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#A69A8C]">
-                      Country
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={shippingCountry}
-                      onChange={(e) => setShippingCountry(e.target.value)}
-                      placeholder="United States"
-                      className="w-full border border-[#3A3027] bg-[#0E0C0A] px-3 py-2 text-xs text-[#F5EFE6] placeholder-[#6E6357] focus:border-[#C9AB7A] focus:outline-none"
-                    />
-                  </div>
-                </div>
+                )}
 
                 <button
                   type="submit"
-                  disabled={loading}
-                  className="w-full bg-[#F5EFE6] py-3.5 text-sm font-medium text-[#120F0C] transition-colors hover:bg-[#C9AB7A] disabled:opacity-60"
+                  disabled={loading || STORE_TEST_MODE}
+                  className="w-full bg-[#F5EFE6] py-3.5 text-sm font-medium text-[#120F0C] transition-colors hover:bg-[#C9AB7A] disabled:cursor-not-allowed disabled:bg-[#3A3129] disabled:text-[#A69A8C]"
                 >
-                  {loading
-                    ? 'Confirming order...'
-                    : paymentMethod === 'apple_cash'
-                      ? `Confirm Apple Cash order · $${total}`
-                      : `Place order · $${total}`}
+                  {STORE_TEST_MODE
+                    ? 'Test Mode — Ordering Disabled'
+                    : loading
+                      ? paymentMethod === 'stripe'
+                        ? 'Opening Stripe Checkout...'
+                        : 'Confirming order...'
+                      : paymentMethod === 'stripe'
+                        ? `Continue with Stripe · $${total}`
+                        : paymentMethod === 'apple_cash'
+                          ? `Confirm Apple Cash order · $${total}`
+                          : `Place order · $${total}`}
                 </button>
               </form>
             )}
@@ -916,11 +939,6 @@ export function CheckoutModal({
                   {shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}
                 </span>
               </div>
-              {shipping > 0 && (
-                <p className="text-right text-[10.5px] text-[#8E8275]">
-                  Rounded to ${Math.round(shipping)} in final total
-                </p>
-              )}
               <div className="flex justify-between border-t border-[#2F261E] pt-3 text-base font-medium text-[#F5EFE6]">
                 <span>Total</span>
                 <span className="tabular-nums">${total}</span>
@@ -928,7 +946,7 @@ export function CheckoutModal({
             </div>
 
             <p className="mt-5 text-[11px] leading-relaxed text-[#8E8275]">
-              Card numbers and CVC codes are never stored after validation. Free shipping automatically applies at ${FREE_SHIPPING_THRESHOLD}+.
+              All card payments are processed directly by Stripe — Cologne Row never sees or stores card details. Free shipping automatically applies at ${FREE_SHIPPING_THRESHOLD}+.
             </p>
           </aside>
         </div>

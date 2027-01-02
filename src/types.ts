@@ -28,7 +28,7 @@ export interface OrderConfirmation {
   subtotal: number;
   shipping: number;
   total: number;
-  paymentMethod: 'card' | 'paypal' | 'venmo' | 'apple_cash';
+  paymentMethod: 'stripe' | 'paypal' | 'venmo' | 'apple_cash';
   paymentSummary: string;
   shippingName?: string;
   shippingStreet?: string;

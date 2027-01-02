@@ -4,6 +4,7 @@ import {
   FLAT_SHIPPING_COST,
   FREE_SHIPPING_THRESHOLD,
   LOW_STOCK_THRESHOLD,
+  STORE_TEST_MODE,
   type FragranceItem,
 } from '../data/catalog';
 import type { CartItem } from '../types';
@@ -230,11 +231,6 @@ export function CartDrawer({
                   {shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}
                 </span>
               </div>
-              {shipping > 0 && (
-                <p className="text-right text-[10.5px] text-[#8E8275]">
-                  Rounded to ${Math.round(shipping)} in final total
-                </p>
-              )}
               <div className="flex justify-between border-t border-[#2A221B] pt-3 text-base font-medium text-[#F5EFE6]">
                 <span>Total</span>
                 <span className="tabular-nums">${total}</span>
@@ -246,8 +242,13 @@ export function CartDrawer({
               onClick={onCheckout}
               className="mt-5 w-full bg-[#F5EFE6] py-3.5 text-sm font-medium text-[#120F0C] transition-colors hover:bg-[#C9AB7A]"
             >
-              Checkout · ${total}
+              {STORE_TEST_MODE ? `Preview checkout · $${total}` : `Checkout · $${total}`}
             </button>
+            {STORE_TEST_MODE && (
+              <p className="mt-2.5 text-center text-[11px] font-medium text-[#C9AB7A]">
+                Test Mode — no orders or payments can be placed until launch.
+              </p>
+            )}
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-medium text-[#C9AB7A]">
               <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.7} />
               <span>100% Authentic Guaranteed</span>

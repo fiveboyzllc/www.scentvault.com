@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { NavTab } from '../types';
+import type { PolicySlug } from './PolicyPages';
 
 interface FooterProps {
   onSelectTab: (tab: NavTab) => void;
@@ -8,6 +9,7 @@ interface FooterProps {
   onClimateClick: () => void;
   onRequestClick: () => void;
   onOpenCheckout: () => void;
+  onOpenPolicy: (policy: PolicySlug) => void;
   onCopyrightTripleClick?: () => void;
 }
 
@@ -18,6 +20,7 @@ export function Footer({
   onClimateClick,
   onRequestClick,
   onOpenCheckout,
+  onOpenPolicy,
   onCopyrightTripleClick,
 }: FooterProps) {
   const tapCountRef = useRef(0);
@@ -41,13 +44,13 @@ export function Footer({
   return (
     <footer className="border-t border-[#2A221B] bg-[#13100D]">
       <div className="mx-auto max-w-[1440px] px-5 py-14 sm:px-10">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
           <div>
             <p className="font-serif text-xl tracking-[0.14em] text-[#F5EFE6]">
               COLOGNE ROW
             </p>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#A69A8C]">
-              Authentic men’s and women’s fragrances priced fairly — $5.99 shipping (rounded to $6 at total), free on orders $100+.
+              Authentic men’s and women’s fragrances priced fairly — $6.00 shipping, free on orders $100+.
             </p>
           </div>
 
@@ -121,7 +124,7 @@ export function Footer({
               Email or phone verification protects every order.
             </p>
             <p className="text-[#A69A8C]">
-              Accepted: Card · PayPal · Venmo · Apple Cash
+              Accepted: Stripe (Card) · PayPal · Venmo · Apple Cash
             </p>
             <button
               type="button"
@@ -131,6 +134,33 @@ export function Footer({
               Open bag & checkout
             </button>
           </div>
+
+          <div className="flex flex-col gap-2.5 text-sm text-[#B8AC9E]">
+            <p className="mb-1 text-xs font-medium tracking-[0.14em] text-[#C9AB7A] uppercase">
+              Policies
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenPolicy('refund-policy')}
+              className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
+            >
+              Refund &amp; Return Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenPolicy('terms')}
+              className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
+            >
+              Terms of Service
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenPolicy('privacy')}
+              className="w-fit text-left transition-colors hover:text-[#F5EFE6]"
+            >
+              Privacy Policy
+            </button>
+          </div>
         </div>
 
         <div className="mt-12 border-t border-[#241D17] pt-8">
@@ -138,17 +168,28 @@ export function Footer({
             Return Policy
           </p>
           <p className="mt-2.5 max-w-3xl text-xs leading-relaxed text-[#A69A8C]">
-            We stand behind every fragrance we ship. Returns are accepted within{' '}
-            <span className="font-medium text-[#EDE6DB]">5 days of delivery</span> for eligible
-            items in unused, original condition. To initiate a return or ask about an order, please
-            email{' '}
+            Returns are accepted within{' '}
+            <span className="font-medium text-[#EDE6DB]">5 days of delivery</span> only for items
+            that are <span className="font-medium text-[#EDE6DB]">unopened, unused, and in their original sealed packaging</span>.
+            For hygiene and authenticity reasons, any bottle or sample that has been{' '}
+            <span className="font-medium text-[#EDE6DB]">opened, sprayed, or used at all cannot be returned</span>{' '}
+            and is considered final sale. To request a return, please email{' '}
             <a
               href="mailto:beckhamleague5@gmail.com?subject=Return%20Request%20%E2%80%94%20Cologne%20Row"
               className="border-b border-[#C9AB7A]/60 text-[#EDE6DB] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A]"
             >
               beckhamleague5@gmail.com
             </a>{' '}
-            with your order number and brief details, and we will guide you through the next steps.
+            with your order number, the item you wish to return, and a brief reason for your request
+            before shipping anything back, and we will follow up with next steps.{' '}
+            <button
+              type="button"
+              onClick={() => onOpenPolicy('refund-policy')}
+              className="border-b border-[#C9AB7A]/60 text-[#EDE6DB] transition-colors hover:border-[#C9AB7A] hover:text-[#C9AB7A]"
+            >
+              Read full Refund &amp; Return Policy
+            </button>
+            .
           </p>
         </div>
 

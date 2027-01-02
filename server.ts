@@ -3,12 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import express from 'express';
-import {
-  FLAT_SHIPPING_COST,
-  FRAGRANCES,
-  FREE_SHIPPING_THRESHOLD,
-} from './src/data/catalog.ts';
+import { FRAGRANCES, STORE_TEST_MODE } from './src/data/catalog.ts';
 import { OWNER_SOURCING } from './server/ownerSourcing.ts';
+import {
+  MIN_SAMPLE_BUNDLE_COUNT,
+  resolveAuthoritativeCart,
+  SERVER_FLAT_SHIPPING_USD,
+  SERVER_FREE_SHIPPING_THRESHOLD,
+} from './server/priceCatalog.ts';
 import {
   buildFragranceFallbackHtml,
   buildRobotsTxt,
@@ -96,7 +98,7 @@ interface OrderRecord {
   subtotal: number;
   shipping: number;
   total: number;
-  paymentMethod: 'card' | 'paypal' | 'venmo' | 'apple_cash';
+  paymentMethod: 'stripe' | 'paypal' | 'venmo' | 'apple_cash';
   paymentSummary: string;
   shippingName?: string;
   shippingStreet?: string;
@@ -537,30 +539,6 @@ function verifyVerificationToken(
   } catch {
     return null;
   }
-}
-
-function passesLuhnCheck(cardDigits: string): boolean {
-  if (!/^\d{13,19}$/.test(cardDigits)) return false;
-  let sum = 0;
-  let alternate = false;
-  for (let i = cardDigits.length - 1; i >= 0; i -= 1) {
-    let digit = Number(cardDigits[i]);
-    if (alternate) {
-      digit *= 2;
-      if (digit > 9) digit -= 9;
-    }
-    sum += digit;
-    alternate = !alternate;
-  }
-  return sum % 10 === 0;
-}
-
-function detectCardBrand(digits: string): string {
-  if (/^4/.test(digits)) return 'Visa';
-  if (/^(5[1-5]|2[2-7])/.test(digits)) return 'Mastercard';
-  if (/^3[47]/.test(digits)) return 'American Express';
-  if (/^6(?:011|5)/.test(digits)) return 'Discover';
-  return 'Card';
 }
 
 function hasLiveEmailProvider(): boolean {
@@ -1192,6 +1170,13 @@ async function startServer() {
   });
 
   app.post('/api/orders', async (req, res) => {
+    if (STORE_TEST_MODE) {
+      res.status(403).json({
+        testMode: true,
+        error: 'Cologne Row is currently in Test Mode. Ordering and payments are disabled until launch.',
+      });
+      return;
+    }
     const verificationToken = req.body?.verificationToken;
     const itemsRaw = req.body?.items;
     const paymentRaw = req.body?.payment;
@@ -1206,88 +1191,25 @@ async function startServer() {
       return;
     }
 
-    if (!Array.isArray(itemsRaw) || itemsRaw.length === 0 || itemsRaw.length > 25) {
-      res.status(400).json({ error: 'Your bag is empty.' });
+    // Recompute authoritative prices, sample bundle rules (>= 3 samples), stock, and shipping strictly on the server
+    const resolvedCart = resolveAuthoritativeCart(itemsRaw, stockMap);
+    if (!resolvedCart.ok) {
+      res.status(resolvedCart.status).json({ error: resolvedCart.error });
       return;
     }
 
-    // Recompute authoritative prices strictly from the server catalog
-    const lineItems: OrderRecord['items'] = [];
-    for (const rawItem of itemsRaw) {
-      if (!rawItem || typeof rawItem !== 'object') {
-        res.status(400).json({ error: 'Invalid bag item.' });
-        return;
-      }
-      const id = typeof rawItem.id === 'string' ? rawItem.id : '';
-      const sizeMl = Number(rawItem.sizeMl);
-      const quantity = Number(rawItem.quantity);
-      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
-        res.status(400).json({ error: 'Invalid item quantity.' });
-        return;
-      }
-      const product = FRAGRANCES.find((item) => item.id === id);
-      if (!product) {
-        res.status(400).json({ error: 'A selected fragrance is no longer available.' });
-        return;
-      }
-      const variant = product.variants.find((v) => v.sizeMl === sizeMl) ?? product.variants[0];
-      let pickedSampleNames: string[] | undefined;
-      if (variant.packCount && variant.packCount > 1) {
-        const expected = variant.packCount - 1;
-        const rawPicks = rawItem.pickedSampleIds;
-        if (!Array.isArray(rawPicks) || rawPicks.length !== expected) {
-          res.status(400).json({
-            error: `Please pick ${expected} other samples for your ${product.name} ${variant.packCount}-pack.`,
-          });
-          return;
-        }
-        const resolvedNames: string[] = [];
-        for (const pid of rawPicks) {
-          const picked =
-            typeof pid === 'string' && pid !== product.id
-              ? FRAGRANCES.find((item) => item.id === pid)
-              : undefined;
-          if (!picked) {
-            res.status(400).json({
-              error: `One of the selected samples for ${product.name} is invalid.`,
-            });
-            return;
-          }
-          resolvedNames.push(picked.name);
-        }
-        pickedSampleNames = resolvedNames;
-      }
-      lineItems.push({
-        id: product.id,
-        name: product.name,
-        house: product.house,
-        sizeMl: variant.sizeMl,
-        sizeLabel: variant.sizeLabel,
-        quantity,
-        unitPrice: variant.price,
-        lineTotal: variant.price * quantity,
-        ...(pickedSampleNames ? { pickedSampleNames } : {}),
-      });
-    }
-
-    // Check stock availability across combined quantities per bottle ID
-    const requestedById = new Map<string, number>();
-    for (const item of lineItems) {
-      requestedById.set(item.id, (requestedById.get(item.id) ?? 0) + item.quantity);
-    }
-    for (const [productId, needed] of requestedById.entries()) {
-      const product = FRAGRANCES.find((item) => item.id === productId);
-      const available = stockMap.get(productId) ?? product?.stock ?? 0;
-      if (needed > available) {
-        res.status(409).json({
-          error:
-            available === 0
-              ? `${product?.name ?? 'This fragrance'} is currently out of stock.`
-              : `Only ${available} left of ${product?.name ?? 'this fragrance'}. Please lower the quantity.`,
-        });
-        return;
-      }
-    }
+    const lineItems: OrderRecord['items'] = resolvedCart.items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      house: item.house,
+      sizeMl: item.sizeMl,
+      sizeLabel: item.sizeLabel,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      lineTotal: item.lineTotal,
+      ...(item.pickedSampleNames ? { pickedSampleNames: item.pickedSampleNames } : {}),
+    }));
+    const requestedById = resolvedCart.requestedById;
 
     if (!paymentRaw || typeof paymentRaw !== 'object') {
       res.status(400).json({ error: 'Please select a payment method.' });
@@ -1298,37 +1220,10 @@ async function startServer() {
     let paymentSummary = '';
 
     if (method === 'card') {
-      const cardholder = typeof paymentRaw.cardholder === 'string' ? paymentRaw.cardholder.trim() : '';
-      const digits = typeof paymentRaw.cardNumber === 'string' ? paymentRaw.cardNumber.replace(/\D/g, '') : '';
-      const expiry = typeof paymentRaw.expiry === 'string' ? paymentRaw.expiry.trim() : '';
-      const cvc = typeof paymentRaw.cvc === 'string' ? paymentRaw.cvc.replace(/\D/g, '') : '';
-
-      if (cardholder.length < 2 || cardholder.length > 80) {
-        res.status(400).json({ error: 'Enter the cardholder name.' });
-        return;
-      }
-      if (!passesLuhnCheck(digits)) {
-        res.status(400).json({ error: 'Enter a valid card number.' });
-        return;
-      }
-      const expMatch = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(expiry);
-      if (!expMatch) {
-        res.status(400).json({ error: 'Enter expiry as MM/YY.' });
-        return;
-      }
-      const expMonth = Number(expMatch[1]);
-      const expYear = 2000 + Number(expMatch[2]);
-      const now = new Date();
-      if (expYear < now.getFullYear() || (expYear === now.getFullYear() && expMonth < now.getMonth() + 1)) {
-        res.status(400).json({ error: 'This card appears to be expired.' });
-        return;
-      }
-      if (cvc.length < 3 || cvc.length > 4) {
-        res.status(400).json({ error: 'Enter a 3- or 4-digit CVC code.' });
-        return;
-      }
-      // Immediately discard full PAN and CVC; store only brand + last 4 digits
-      paymentSummary = `${detectCardBrand(digits)} ending in ${digits.slice(-4)}`;
+      res.status(400).json({
+        error: 'Card payments are processed exclusively through Stripe Checkout.',
+      });
+      return;
     } else if (method === 'paypal') {
       const handle = typeof paymentRaw.handle === 'string' ? paymentRaw.handle.trim() : '';
       if (handle.length < 3 || handle.length > 120) {
@@ -1354,9 +1249,9 @@ async function startServer() {
       return;
     }
 
-    const subtotal = lineItems.reduce((sum, item) => sum + item.lineTotal, 0);
-    const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_COST;
-    const total = Math.round(subtotal + shipping);
+    const subtotal = resolvedCart.subtotal;
+    const shipping = resolvedCart.shipping;
+    const total = resolvedCart.total;
     const orderId = `SV-${crypto.randomInt(1000, 9999)}${crypto.randomBytes(1).toString('hex').toUpperCase()}`;
 
     const shippingName =
@@ -1489,6 +1384,115 @@ async function startServer() {
     }
     const { buyerContact: _omitBuyerContact, ...publicOrder } = order;
     res.status(201).json({ order: publicOrder, stockUpdates });
+  });
+
+  app.get('/api/store-mode', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ testMode: STORE_TEST_MODE });
+  });
+
+  app.get('/api/stripe/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const stripeKey = process.env.STRIPE_SECRET_KEY?.trim() ?? '';
+    res.json({
+      configured: stripeKey.length > 0,
+      testMode: STORE_TEST_MODE,
+      freeShippingThreshold: SERVER_FREE_SHIPPING_THRESHOLD,
+      flatShippingUsd: SERVER_FLAT_SHIPPING_USD,
+      minSampleBundleCount: MIN_SAMPLE_BUNDLE_COUNT,
+    });
+  });
+
+  app.post('/api/stripe/checkout-session', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (STORE_TEST_MODE) {
+      res.status(403).json({
+        testMode: true,
+        error: 'Cologne Row is currently in Test Mode. Stripe checkout is disabled until launch.',
+      });
+      return;
+    }
+    const stripeKey = process.env.STRIPE_SECRET_KEY?.trim() ?? '';
+    if (!stripeKey) {
+      res.status(503).json({
+        configured: false,
+        error: 'Stripe checkout is not configured yet. Please set STRIPE_SECRET_KEY on the server.',
+      });
+      return;
+    }
+
+    // Strictly ignore any client-supplied product prices, shipping prices, subtotals, or totals.
+    const resolvedCart = resolveAuthoritativeCart(req.body?.items, stockMap);
+    if (!resolvedCart.ok) {
+      res.status(resolvedCart.status).json({ error: resolvedCart.error });
+      return;
+    }
+
+    const origin = resolveOrigin(req);
+    const params = new URLSearchParams();
+    params.set('mode', 'payment');
+    params.set('success_url', `${origin}/?stripe=success&session_id={CHECKOUT_SESSION_ID}`);
+    params.set('cancel_url', `${origin}/?stripe=cancelled`);
+    params.set('shipping_address_collection[allowed_countries][0]', 'US');
+
+    resolvedCart.items.forEach((item, index) => {
+      const displayName = `${item.house} ${item.name} — ${item.sizeLabel}`;
+      params.set(`line_items[${index}][price_data][currency]`, 'usd');
+      params.set(`line_items[${index}][price_data][unit_amount]`, String(item.unitAmountCents));
+      params.set(`line_items[${index}][price_data][product_data][name]`, displayName);
+      if (item.pickedSampleNames && item.pickedSampleNames.length > 0) {
+        params.set(
+          `line_items[${index}][price_data][product_data][description]`,
+          `Included samples: ${item.name} + ${item.pickedSampleNames.join(' + ')}`,
+        );
+      }
+      params.set(`line_items[${index}][quantity]`, String(item.quantity));
+    });
+
+    // Server-determined shipping: $0 at $100+ subtotal, $6.00 under $100
+    params.set('shipping_options[0][shipping_rate_data][type]', 'fixed_amount');
+    params.set(
+      'shipping_options[0][shipping_rate_data][fixed_amount][amount]',
+      String(resolvedCart.shippingCents),
+    );
+    params.set('shipping_options[0][shipping_rate_data][fixed_amount][currency]', 'usd');
+    params.set(
+      'shipping_options[0][shipping_rate_data][display_name]',
+      resolvedCart.shippingCents === 0
+        ? `Free shipping ($${SERVER_FREE_SHIPPING_THRESHOLD}+ order)`
+        : 'Standard shipping',
+    );
+
+    try {
+      const stripeResponse = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${stripeKey}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString(),
+      });
+      const sessionData = (await stripeResponse.json().catch(() => ({}))) as {
+        id?: string;
+        url?: string;
+        error?: { message?: string };
+      };
+      if (!stripeResponse.ok || typeof sessionData.url !== 'string') {
+        res.status(502).json({
+          error: sessionData.error?.message || 'Unable to start Stripe checkout right now.',
+        });
+        return;
+      }
+      res.status(200).json({
+        id: sessionData.id,
+        url: sessionData.url,
+        subtotal: resolvedCart.subtotal,
+        shipping: resolvedCart.shipping,
+        total: resolvedCart.total,
+      });
+    } catch {
+      res.status(502).json({ error: 'Network error connecting to Stripe.' });
+    }
   });
 
   function resolveOrigin(req: express.Request): string {

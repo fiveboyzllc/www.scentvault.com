@@ -18,6 +18,7 @@ import { AtomizerModal } from './components/AtomizerModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutModal } from './components/CheckoutModal';
 import { OwnerStockModal } from './components/OwnerStockModal';
+import { PolicyPages, type PolicySlug } from './components/PolicyPages';
 import { Footer } from './components/Footer';
 import type {
   CartItem,
@@ -40,6 +41,14 @@ const BAG_STORAGE_KEY = 'scent-vault-bag-v2';
 
 function getPackKey(ids?: string[]): string {
   return ids && ids.length > 0 ? [...ids].sort().join(',') : '';
+}
+
+function parsePolicyFromPath(pathname: string): PolicySlug | null {
+  const clean = pathname.replace(/\/+$/, '');
+  if (clean === '/refund-policy') return 'refund-policy';
+  if (clean === '/terms') return 'terms';
+  if (clean === '/privacy') return 'privacy';
+  return null;
 }
 
 function loadInitialBag(): CartItem[] {
@@ -77,7 +86,10 @@ function loadInitialBag(): CartItem[] {
 export default function App() {
   const [catalog, setCatalog] = useState<FragranceItem[]>(FRAGRANCES);
   const [activeTab, setActiveTab] = useState<NavTab>('discover');
-  const [activeView, setActiveView] = useState<AppSectionView>('shop');
+  const [activeView, setActiveView] = useState<AppSectionView>(() => {
+    if (typeof window === 'undefined') return 'shop';
+    return parsePolicyFromPath(window.location.pathname) ?? 'shop';
+  });
   const [selectedFamily, setSelectedFamily] = useState<'All scents' | ScentFamily>('All scents');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [searchOpen, setSearchOpen] = useState<boolean>(() => {
@@ -115,7 +127,8 @@ export default function App() {
     const isOwnerRoute =
       window.location.pathname === '/owner' || window.location.hash === '#owner';
     const isFragranceRoute = Boolean(parseFragranceSlugFromPath(window.location.pathname));
-    return !reduced && !isOwnerRoute && !isFragranceRoute;
+    const isPolicyRoute = Boolean(parsePolicyFromPath(window.location.pathname));
+    return !reduced && !isOwnerRoute && !isFragranceRoute && !isPolicyRoute;
   });
   const [heroRevealed, setHeroRevealed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
@@ -123,7 +136,8 @@ export default function App() {
     const isOwnerRoute =
       window.location.pathname === '/owner' || window.location.hash === '#owner';
     const isFragranceRoute = Boolean(parseFragranceSlugFromPath(window.location.pathname));
-    return reduced || isOwnerRoute || isFragranceRoute;
+    const isPolicyRoute = Boolean(parsePolicyFromPath(window.location.pathname));
+    return reduced || isOwnerRoute || isFragranceRoute || isPolicyRoute;
   });
   const [ownerModalOpen, setOwnerModalOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -176,6 +190,24 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const stripeResult = params.get('stripe');
+    if (stripeResult === 'success') {
+      setBag([]);
+      setToastMessage('Payment completed via Stripe. Thank you for your order!');
+      params.delete('stripe');
+      params.delete('session_id');
+      const next = params.toString();
+      window.history.replaceState(null, '', next ? `${window.location.pathname}?${next}` : window.location.pathname);
+    } else if (stripeResult === 'cancelled') {
+      setToastMessage('Stripe checkout was cancelled. Your bag is still saved.');
+      params.delete('stripe');
+      const next = params.toString();
+      window.history.replaceState(null, '', next ? `${window.location.pathname}?${next}` : window.location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(bag));
     } catch {
@@ -196,10 +228,19 @@ export default function App() {
       if (wantsOwner && !ownerToken) {
         setOwnerModalOpen(true);
       }
+      const policySlug = parsePolicyFromPath(window.location.pathname);
       const slug = parseFragranceSlugFromPath(window.location.pathname);
       const found = slug ? FRAGRANCES.find((item) => item.id.toLowerCase() === slug) ?? null : null;
       isPoppingHistoryRef.current = true;
-      setActiveScentId(found ? found.id : null);
+      if (policySlug) {
+        setActiveView(policySlug);
+        setActiveScentId(null);
+      } else {
+        setActiveView((prev) =>
+          prev === 'refund-policy' || prev === 'terms' || prev === 'privacy' ? 'shop' : prev,
+        );
+        setActiveScentId(found ? found.id : null);
+      }
       setInitialScentSizeMl(
         found ? parseSizePreference(found, window.location.pathname, window.location.search) : null,
       );
@@ -224,6 +265,7 @@ export default function App() {
     }
     const currentPath = window.location.pathname;
     if (currentPath === '/owner') return;
+    if (parsePolicyFromPath(currentPath) && !activeScentId) return;
 
     if (activeScentId) {
       const targetPath = getFragrancePath(activeScentId);
@@ -250,6 +292,16 @@ export default function App() {
             avg: productReviews.reduce((sum, r) => sum + r.rating, 0) / productReviews.length,
           }
         : undefined;
+    if (activeView === 'refund-policy' || activeView === 'terms' || activeView === 'privacy') {
+      const policyTitle =
+        activeView === 'refund-policy'
+          ? 'Refund & Return Policy — Cologne Row'
+          : activeView === 'terms'
+            ? 'Terms of Service — Cologne Row'
+            : 'Privacy Policy — Cologne Row';
+      document.title = policyTitle;
+      return;
+    }
     const seo = activeScent
       ? getFragranceSeo(activeScent, origin, activeScent.stock, reviewStats)
       : getStorefrontSeo(origin, catalog.length);
@@ -302,7 +354,7 @@ export default function App() {
       }
       script.textContent = JSON.stringify(seo.jsonLd.length === 1 ? seo.jsonLd[0] : seo.jsonLd);
     }
-  }, [activeScent, catalog.length, reviews]);
+  }, [activeScent, activeView, catalog.length, reviews]);
 
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
@@ -394,7 +446,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const clearPolicyUrl = () => {
+    if (parsePolicyFromPath(window.location.pathname)) {
+      window.history.pushState(null, '', '/');
+    }
+  };
+
   const scrollToCatalog = () => {
+    clearPolicyUrl();
     setActiveView('shop');
     window.setTimeout(() => {
       document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
@@ -402,30 +461,46 @@ export default function App() {
   };
 
   const openBuildView = () => {
+    clearPolicyUrl();
     setActiveView('build');
     setSearchOpen(false);
     scrollToTopInstant();
   };
 
   const openLayerView = () => {
+    clearPolicyUrl();
     setActiveView('layer');
     setSearchOpen(false);
     scrollToTopInstant();
   };
 
   const openClimateView = () => {
+    clearPolicyUrl();
     setActiveView('climate');
     setSearchOpen(false);
     scrollToTopInstant();
   };
 
   const openRequestView = () => {
+    clearPolicyUrl();
     setActiveView('request');
     setSearchOpen(false);
     scrollToTopInstant();
   };
 
+  const openPolicyView = (policy: PolicySlug) => {
+    setActiveScentId(null);
+    setActiveView(policy);
+    setSearchOpen(false);
+    const targetPath = `/${policy}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+    scrollToTopInstant();
+  };
+
   const handleSelectTab = (tab: NavTab) => {
+    clearPolicyUrl();
     const wasAway = activeView !== 'shop';
     setActiveView('shop');
     setActiveTab(tab);
@@ -723,6 +798,18 @@ export default function App() {
           />
         ) : activeView === 'request' ? (
           <PreLaunchRequestSection catalog={catalog} ownerToken={ownerToken} />
+        ) : activeView === 'refund-policy' ||
+          activeView === 'terms' ||
+          activeView === 'privacy' ? (
+          <PolicyPages
+            activePolicy={activeView}
+            onSelectPolicy={openPolicyView}
+            onBackToShop={() => {
+              clearPolicyUrl();
+              setActiveView('shop');
+              scrollToTopInstant();
+            }}
+          />
         ) : (
           <>
             <Hero
@@ -781,6 +868,7 @@ export default function App() {
         onClimateClick={openClimateView}
         onRequestClick={openRequestView}
         onOpenCheckout={handleOpenBagCheckout}
+        onOpenPolicy={openPolicyView}
         onCopyrightTripleClick={() => {
           if (!ownerToken) setOwnerModalOpen(true);
         }}
